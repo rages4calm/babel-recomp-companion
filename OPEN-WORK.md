@@ -1,7 +1,7 @@
 # Open work
 
 What is still to do, and what was not fixed or not tested, as of November 30,
-2026 (release `v0.3.3`; later sections are dated by the beta
+2026 (release `v0.3.4`; later sections are dated by the beta
 they describe, and a later entry supersedes an earlier one on the same
 point). Read `HANDOFF.md` for
 how things are built and where the evidence lives; this file is only the list.
@@ -14,15 +14,24 @@ Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
 
+## 0.3.4 (November 30): RecompLauncher Easy Setup
+
+RecompLauncher now asks for the player's ROM and checks it against the CRC32
+and size in `rom_identity.txt` (verified badge for unheadered USA copies);
+Play starts the game directly (`--no-launcher --rom`), checked from a fresh
+unzip: it boots and writes its default config.ini and keybinds.ini. The
+Companion launcher is unchanged for everyone else; opened by hand inside a
+RecompLauncher install (a `recompdata` folder) it does not update itself
+(four more updater checks, 145).
+
 ## 0.3.3 (November 30): RecompLauncher support
 
 `recomplauncher.json` (schema-valid) ships at the top of the release zip: it
 starts the Companion launcher with COMPANION_DATA_ROOT in RecompLauncher's data
 folder and lists saves and settings for backup. With RECOMPLAUNCHER=1 the
 launcher never updates itself (start-up check, Update button, install and the
-first-start tidy-up all off; six updater checks). Not done: a ROM argument for
-the launcher (RecompLauncher's one-click setup), one data folder for the game,
-a Linux build, No-Intro CRC32 for RecompLauncher's verified-copy badge.
+first-start tidy-up all off; six updater checks). Not done: one data folder
+for the game, a Linux build (Easy Setup and the CRC32 check came in 0.3.4).
 
 ## 0.3.2 (November 28): auto-run on ramps
 

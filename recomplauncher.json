@@ -3,17 +3,24 @@
   "format": 1,
   "name": "Illusion of Gaia Companion",
   "repo": "rages4calm/babel-recomp-companion",
+  "inputs": [
+    {
+      "id": "game",
+      "label": "Your Illusion of Gaia (USA) SNES ROM (.sfc or .smc). A 512-byte copier header is fine; European and Japanese ROMs are not the base game.",
+      "formats": [{ "type": "file", "extensions": ["sfc", "smc"] }],
+      "dumps": [{ "name": "USA", "size": 2097152, "crc32": "1c3848c0" }]
+    }
+  ],
   "start": {
-    "program": ["illusion-of-gaia.Companion.exe"],
-    "env": { "COMPANION_DATA_ROOT": "{data}/companion" }
+    "program": ["babel-recomp.exe"],
+    "args": ["--no-launcher", "--rom", "{input:game}"]
   },
   "saves": [
     "{install}/saves",
     "{install}/UserData",
     "{install}/config.ini",
     "{install}/keybinds.ini",
-    "{install}/mods/preloaded/state.toml",
-    "{data}/companion"
+    "{install}/mods/preloaded/state.toml"
   ],
   "folders": {
     "saves": [{ "path": "{install}/saves" }],
