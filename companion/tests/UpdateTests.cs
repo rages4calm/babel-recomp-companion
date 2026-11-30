@@ -45,6 +45,7 @@ internal static class UpdateTests
             Removal(root);
             ManifestCarry(root);
             Shortcuts(root);
+            await RecompLauncherManaged(root);
             await Network(root);
             Console.WriteLine(JsonSerializer.Serialize(new { passed = true, checks, suite = "updater", synthetic = true }));
         } finally {
@@ -263,6 +264,26 @@ internal static class UpdateTests
             Check(SameTree(before, Snapshot(f.Old)), "old install byte-identical after rollback: " + step);
             Check(!Directory.Exists(Path.Combine(f.Parent, "v0.2.0-beta.22")), "partial new folder removed: " + step);
         }
+    }
+
+    /// <summary>Under RecompLauncher (RECOMPLAUNCHER=1) every self-update path refuses and changes nothing.</summary>
+    private static async Task RecompLauncherManaged(string root)
+    {
+        var f = MakeInstall(root, "recomplauncher");
+        var before = Snapshot(f.Parent);
+        var saved = Environment.GetEnvironmentVariable("RECOMPLAUNCHER");
+        try {
+            Environment.SetEnvironmentVariable("RECOMPLAUNCHER", "1");
+            Check(UpdateService.ManagedByRecompLauncher, "RECOMPLAUNCHER=1 is seen");
+            await Refused(() => UpdateService.Install(f.Old, f.Release, f.Zip, f.Work), "install refused under RecompLauncher", "RecompLauncher");
+            await Refused(() => UpdateService.DownloadAndInstallAsync(f.Old, f.Release), "download and install refused under RecompLauncher", "RecompLauncher");
+            File.WriteAllText(Path.Combine(f.Old, UpdateService.MarkerName), "{\"From\":\"" + f.Parent.Replace("\\", "\\\\") + "\"}");
+            Check(UpdateService.FinishPending(f.Old, TimeSpan.Zero).State == "none", "first-start tidy-up does nothing under RecompLauncher");
+            File.Delete(Path.Combine(f.Old, UpdateService.MarkerName));
+            Check(SameTree(before, Snapshot(f.Parent)), "nothing changed under RecompLauncher");
+            Environment.SetEnvironmentVariable("RECOMPLAUNCHER", "0");
+            Check(!UpdateService.ManagedByRecompLauncher, "only RECOMPLAUNCHER=1 counts");
+        } finally { Environment.SetEnvironmentVariable("RECOMPLAUNCHER", saved); }
     }
 
     private static void Removal(string root)

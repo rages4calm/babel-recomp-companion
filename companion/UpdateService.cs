@@ -97,6 +97,14 @@ public static class UpdateService
     private const long MaxPackageBytes = 2L << 30;
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
+    /// <summary>
+    /// RecompLauncher (recomplauncher.com) installs and updates this copy itself and starts it with RECOMPLAUNCHER=1.
+    /// Then every self-update path is off: two updaters replacing one folder break its version tracking.
+    /// </summary>
+    public static bool ManagedByRecompLauncher => Environment.GetEnvironmentVariable("RECOMPLAUNCHER") == "1";
+    public const string ManagedMessage = "RecompLauncher keeps this copy up to date.";
+    private static void RefuseWhenManaged() { if (ManagedByRecompLauncher) throw new UpdateException(ManagedMessage); }
+
     // ---------- version ----------
 
     /// <summary>The running build: the launcher's stamped version, else the version string inside the engine.</summary>
@@ -456,6 +464,7 @@ public static class UpdateService
     /// </summary>
     public static InstallResult Install(string oldDir, UpdateRelease release, string zipPath, string workDir, InstallOptions? options = null, IProgress<UpdateProgress>? progress = null, CancellationToken cancel = default)
     {
+        RefuseWhenManaged();
         options ??= new();
         oldDir = Path.GetFullPath(oldDir).TrimEnd(Path.DirectorySeparatorChar);
         var parent = Path.GetDirectoryName(oldDir) ?? throw new UpdateException("The game cannot be updated from a drive's root folder.");
@@ -533,6 +542,7 @@ public static class UpdateService
     /// <summary>Holds the update lock, works in a folder beside the install, and always cleans that folder up.</summary>
     public static async Task<InstallResult> DownloadAndInstallAsync(string oldDir, UpdateRelease release, IProgress<UpdateProgress>? progress = null, InstallOptions? options = null, HttpClient? client = null, CancellationToken cancel = default)
     {
+        RefuseWhenManaged();
         oldDir = Path.GetFullPath(oldDir).TrimEnd(Path.DirectorySeparatorChar);
         if (!IsInstalledRelease(oldDir)) throw new UpdateException("This launcher is not running from an installed release folder, so it cannot update itself.");
         var parent = Path.GetDirectoryName(oldDir) ?? throw new UpdateException("The game cannot be updated from a drive's root folder.");
@@ -570,7 +580,7 @@ public static class UpdateService
     {
         newDir = Path.GetFullPath(newDir).TrimEnd(Path.DirectorySeparatorChar);
         var markerPath = Path.Combine(newDir, MarkerName);
-        if (!File.Exists(markerPath)) return new("none", null, Array.Empty<string>(), "");
+        if (ManagedByRecompLauncher || !File.Exists(markerPath)) return new("none", null, Array.Empty<string>(), "");
         Marker? marker;
         try { marker = JsonSerializer.Deserialize<Marker>(File.ReadAllText(markerPath)); }
         catch (JsonException) { marker = null; }
