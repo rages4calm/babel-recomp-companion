@@ -12,6 +12,8 @@ retranslation, achievements and optional orchestral MSU-1 music.
 **[Watch the trailer](https://youtu.be/wTd_WI3gQ_g)** ·
 **[See every display setting in real frames, up to 32:9](https://carl-prewitt.com/Illusion-of-Gaia-Showcase/)**
 
+<a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
+
 Found a problem? Please
 [report it](https://github.com/rages4calm/babel-recomp-companion/issues/new/choose).
 Bring your own unmodified **Illusion of Gaia (USA)** ROM; no game data is

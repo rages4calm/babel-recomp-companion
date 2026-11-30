@@ -1,0 +1,25 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Illusion of Gaia Companion",
+  "repo": "rages4calm/babel-recomp-companion",
+  "start": {
+    "program": ["illusion-of-gaia.Companion.exe"],
+    "env": { "COMPANION_DATA_ROOT": "{data}/companion" }
+  },
+  "saves": [
+    "{install}/saves",
+    "{install}/UserData",
+    "{install}/config.ini",
+    "{install}/keybinds.ini",
+    "{install}/mods/preloaded/state.toml",
+    "{data}/companion"
+  ],
+  "folders": {
+    "saves": [{ "path": "{install}/saves" }],
+    "logs": [{ "path": "{install}/logs" }]
+  },
+  "system": {
+    "windows": { "version": "10", "graphics": { "opengl": "3.3" } }
+  }
+}

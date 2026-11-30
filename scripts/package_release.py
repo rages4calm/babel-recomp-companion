@@ -7,6 +7,7 @@ player data stay out of the package either way."""
 from __future__ import annotations
 import argparse
 import hashlib
+import json
 from pathlib import Path
 import re
 import shutil
@@ -132,6 +133,13 @@ def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = N
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
             shutil.copy2(root / "companion/LICENSE-CompanionLauncher.txt", stage)
+            # RecompLauncher (recomplauncher.com) reads this only from the top of
+            # the release, next to the program it starts.
+            manifest = root / "recomplauncher.json"
+            if manifest.is_symlink() or not manifest.is_file():
+                raise ValueError("Missing or linked recomplauncher.json")
+            json.loads(manifest.read_text(encoding="utf-8"))
+            shutil.copy2(manifest, dest)
         notice_roots = [root / "snesrecomp", root / "recomp-ui",
                         build / "_deps/sdl3-src", build / "_deps/sdl2-src"]
         notice_count = 0
