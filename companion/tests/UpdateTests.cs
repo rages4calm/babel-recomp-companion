@@ -283,6 +283,17 @@ internal static class UpdateTests
             Check(SameTree(before, Snapshot(f.Parent)), "nothing changed under RecompLauncher");
             Environment.SetEnvironmentVariable("RECOMPLAUNCHER", "0");
             Check(!UpdateService.ManagedByRecompLauncher, "only RECOMPLAUNCHER=1 counts");
+
+            // A Companion opened by hand inside a RecompLauncher install (its recompdata folder) refuses too.
+            Directory.CreateDirectory(Path.Combine(f.Old, "recompdata"));
+            var inside = Snapshot(f.Parent);
+            await Refused(() => UpdateService.Install(f.Old, f.Release, f.Zip, f.Work), "install refused in a RecompLauncher folder", "RecompLauncher");
+            await Refused(() => UpdateService.DownloadAndInstallAsync(f.Old, f.Release), "download refused in a RecompLauncher folder", "RecompLauncher");
+            File.WriteAllText(Path.Combine(f.Old, UpdateService.MarkerName), "{}");
+            Check(UpdateService.FinishPending(f.Old, TimeSpan.Zero).State == "none", "tidy-up does nothing in a RecompLauncher folder");
+            File.Delete(Path.Combine(f.Old, UpdateService.MarkerName));
+            Check(SameTree(inside, Snapshot(f.Parent)), "nothing changed in a RecompLauncher folder");
+            Directory.Delete(Path.Combine(f.Old, "recompdata"));
         } finally { Environment.SetEnvironmentVariable("RECOMPLAUNCHER", saved); }
     }
 

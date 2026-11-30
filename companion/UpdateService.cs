@@ -98,12 +98,18 @@ public static class UpdateService
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
     /// <summary>
-    /// RecompLauncher (recomplauncher.com) installs and updates this copy itself and starts it with RECOMPLAUNCHER=1.
-    /// Then every self-update path is off: two updaters replacing one folder break its version tracking.
+    /// RecompLauncher (recomplauncher.com) installs and updates this copy itself. It starts the game with
+    /// RECOMPLAUNCHER=1 and keeps a "recompdata" folder in the install, so a Companion opened by hand from that
+    /// folder knows too. Then every self-update path is off: two updaters replacing one folder break its version
+    /// tracking. Ordinary installs have neither, and nothing changes for them.
     /// </summary>
-    public static bool ManagedByRecompLauncher => Environment.GetEnvironmentVariable("RECOMPLAUNCHER") == "1";
+    public static bool ManagedByRecompLauncher => Environment.GetEnvironmentVariable("RECOMPLAUNCHER") == "1" || IsRecompLauncherInstall(InstallDirectory);
+    public static bool IsRecompLauncherInstall(string directory) => Directory.Exists(Path.Combine(directory, "recompdata"));
     public const string ManagedMessage = "RecompLauncher keeps this copy up to date.";
-    private static void RefuseWhenManaged() { if (ManagedByRecompLauncher) throw new UpdateException(ManagedMessage); }
+    private static void RefuseWhenManaged(string? directory = null)
+    {
+        if (ManagedByRecompLauncher || (directory != null && IsRecompLauncherInstall(directory))) throw new UpdateException(ManagedMessage);
+    }
 
     // ---------- version ----------
 
@@ -464,7 +470,7 @@ public static class UpdateService
     /// </summary>
     public static InstallResult Install(string oldDir, UpdateRelease release, string zipPath, string workDir, InstallOptions? options = null, IProgress<UpdateProgress>? progress = null, CancellationToken cancel = default)
     {
-        RefuseWhenManaged();
+        RefuseWhenManaged(oldDir);
         options ??= new();
         oldDir = Path.GetFullPath(oldDir).TrimEnd(Path.DirectorySeparatorChar);
         var parent = Path.GetDirectoryName(oldDir) ?? throw new UpdateException("The game cannot be updated from a drive's root folder.");
@@ -542,7 +548,7 @@ public static class UpdateService
     /// <summary>Holds the update lock, works in a folder beside the install, and always cleans that folder up.</summary>
     public static async Task<InstallResult> DownloadAndInstallAsync(string oldDir, UpdateRelease release, IProgress<UpdateProgress>? progress = null, InstallOptions? options = null, HttpClient? client = null, CancellationToken cancel = default)
     {
-        RefuseWhenManaged();
+        RefuseWhenManaged(oldDir);
         oldDir = Path.GetFullPath(oldDir).TrimEnd(Path.DirectorySeparatorChar);
         if (!IsInstalledRelease(oldDir)) throw new UpdateException("This launcher is not running from an installed release folder, so it cannot update itself.");
         var parent = Path.GetDirectoryName(oldDir) ?? throw new UpdateException("The game cannot be updated from a drive's root folder.");
@@ -580,7 +586,7 @@ public static class UpdateService
     {
         newDir = Path.GetFullPath(newDir).TrimEnd(Path.DirectorySeparatorChar);
         var markerPath = Path.Combine(newDir, MarkerName);
-        if (ManagedByRecompLauncher || !File.Exists(markerPath)) return new("none", null, Array.Empty<string>(), "");
+        if (ManagedByRecompLauncher || IsRecompLauncherInstall(newDir) || !File.Exists(markerPath)) return new("none", null, Array.Empty<string>(), "");
         Marker? marker;
         try { marker = JsonSerializer.Deserialize<Marker>(File.ReadAllText(markerPath)); }
         catch (JsonException) { marker = null; }
