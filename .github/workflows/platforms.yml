@@ -90,7 +90,8 @@ jobs:
       matrix:
         include:
           - { os: ubuntu-24.04,   tag: linux-x86_64 }
-          - { os: macos-15,       tag: macos-arm64,  arch: arm64 }
+          # macos-26: three macos-15 arm64 jobs on Dec 1, 2026 never got a runner.
+          - { os: macos-26,       tag: macos-arm64,  arch: arm64 }
           - { os: macos-15-intel, tag: macos-x86_64, arch: x86_64 }
     runs-on: ${{ matrix.os }}
     env:

@@ -4,7 +4,8 @@
 # updates to is made and uploaded on the owner's machine.
 #
 # Checks before anything is uploaded: the run succeeded, it was built from the
-# exact commit the release tag points to, all three packages are present with
+# commit the release tag points to (or a later one that changes only workflow
+# files), all three packages are present with
 # matching .sha256 files and the GaiaLabs data, and an asset that is already
 # on the release is byte-identical (a re-run never replaces a different file).
 name: Publish Linux and macOS packages
@@ -51,7 +52,12 @@ jobs:
           tag_sha=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)
           run_sha=$(jq -r .headSha run.json)
           if [ "$tag_sha" != "$run_sha" ]; then
-            echo "::error::run built $run_sha but $RELEASE_TAG is $tag_sha"; exit 1
+            # A later commit is accepted only when it changes nothing but the
+            # workflow files (a runner label, say): the game is the tag's.
+            gh api "repos/$GH_REPO/compare/$tag_sha...$run_sha" > compare.json
+            jq -e '.status == "ahead" and (.files | length) > 0 and all(.files[]; .filename | startswith(".github/workflows/"))' compare.json > /dev/null || {
+              echo "::error::run built $run_sha but $RELEASE_TAG is $tag_sha, and they differ outside .github/workflows/"; exit 1; }
+            echo "Built from $run_sha: only workflow files differ from $RELEASE_TAG"
           fi
           gh release view "$RELEASE_TAG" --json tagName > /dev/null
           echo "sha=$tag_sha" >> "$GITHUB_OUTPUT"
