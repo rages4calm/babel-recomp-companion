@@ -16,12 +16,20 @@
 #include "iog_randomizer.h"
 
 /* GaiaLabs gameplay options that conflict with the RetroAchievements set
- * (game 945). EMPTY ON PURPOSE: it is filled once the set's memory logic
- * has been reviewed (SNESRECOMP_RA_DUMP_SET writes the definitions), and
- * then holds only the options that really change what an achievement reads
- * or expects. Presentation options and options the set never looks at stay
- * allowed. Entry: {"package", "feature", "<option> is on"}. The NULL row
- * ends the table. */
+ * (game 945). Reviewed December 1, 2026 against the set's 45 definitions
+ * (SNESRECOMP_RA_DUMP_SET): none conflicts, so the table is empty.
+ * - The no-hit dungeon runs and the boss/scene ones follow $00D4, the scene's
+ *   warp-list pointer from scene_warps (ROM $01:8000-$01:A72A); no
+ *   gaialabs-mods.bin record writes there, so the shortcuts, South Cape,
+ *   Thankful Flower, Blue Journal and slave return leave it unchanged (the
+ *   shortcuts are only offered after a dungeon's last room).
+ * - Herbs heal fully only raises HP ($0ACE): the runs reset on HP going down.
+ * - Pyramid portals move the arrival point and 2x floors only speed; Seven
+ *   Wonders reads the room ($0644) and boss HP, not either.
+ * - Item stacking: the Jeweler still sets one reward bit per tier ($0A1D)
+ *   with the delivered count in $0AB0, which is what his achievements read.
+ * Re-check if the set changes. Entry: {"package", "feature", "<option> is
+ * on"}; the NULL row ends the table. */
 static const IogRaConflict kConflicts[] = {
     {NULL, NULL, NULL},
 };

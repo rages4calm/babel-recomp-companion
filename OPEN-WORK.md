@@ -74,6 +74,13 @@ the official RetroAchievements set (game 945, the USA ROM's MD5
   table), and whether the Retranslation's dialogue changes affect any
   achievement that reads text state.
 
+Checked with a real sign-in on the 0.4.0 package (owner's account, title
+screen only, nothing played): logged in, game 945 loaded with 45
+achievements (39 core, 5 unofficial, RetroAchievements' own hardcore notice).
+The set's definitions were reviewed against every GaiaLabs gameplay option
+and item stacking: no conflicts (reasons in `src/iog_ra.c`), so no option
+turns RetroAchievements off. Not yet seen: an unlock arriving in play.
+
 ## 0.3.5 (December 1): controller input in the background
 
 A RecompLauncher player (Switch Pro Controller, three monitors and a TV)
