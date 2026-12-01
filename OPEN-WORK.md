@@ -1,7 +1,7 @@
 # Open work
 
 What is still to do, and what was not fixed or not tested, as of December 1,
-2026 (release `v0.4.0`; later sections are dated by the beta
+2026 (release `v0.4.1`; later sections are dated by the beta
 they describe, and a later entry supersedes an earlier one on the same
 point). Read `HANDOFF.md` for
 how things are built and where the evidence lives; this file is only the list.
@@ -13,6 +13,13 @@ played it.
 Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
+
+## 0.4.1 (December 1): RecompLauncher sees the manifest again
+
+0.4.0's Linux and macOS packages lacked recomplauncher.json and RecompLauncher's
+repo check showed 0 of 6 (it read one of them). Every package now carries it,
+with each system's program and needs (test
+`test_every_platform_package_carries_recomplauncher_json`).
 
 ## 0.4.0 (December 1): Linux and macOS packages
 
