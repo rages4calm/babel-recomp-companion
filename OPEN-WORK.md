@@ -1,7 +1,7 @@
 # Open work
 
 What is still to do, and what was not fixed or not tested, as of December 1,
-2026 (release `v0.3.5` plus the unreleased RetroAchievements switch; later sections are dated by the beta
+2026 (release `v0.4.0`; later sections are dated by the beta
 they describe, and a later entry supersedes an earlier one on the same
 point). Read `HANDOFF.md` for
 how things are built and where the evidence lives; this file is only the list.
@@ -14,7 +14,7 @@ Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
 
-## December 1 (not released yet): Linux and macOS packages
+## 0.4.0 (December 1): Linux and macOS packages
 
 `.github/workflows/platforms.yml` (manual) builds interpreter-only
 linux-x86_64, macos-arm64 and macos-x86_64 tar.gz packages on GitHub runners
@@ -26,7 +26,7 @@ zip. Not yet run: Gaia's own src/ has never been compiled on Linux or macOS
 Not played on either system by a person; macOS ships as a plain folder, not
 a .app (the host writes beside its program). Player guide: docs/PLATFORMS.md.
 
-## December 1 (not released yet): RetroAchievements replaces the local achievements
+## 0.4.0 (December 1): RetroAchievements replaces the local achievements
 
 Owner decision: the project's own achievement system is gone and the game uses
 the official RetroAchievements set (game 945, the USA ROM's MD5
