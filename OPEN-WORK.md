@@ -1,7 +1,7 @@
 # Open work
 
-What is still to do, and what was not fixed or not tested, as of November 30,
-2026 (release `v0.3.4`; later sections are dated by the beta
+What is still to do, and what was not fixed or not tested, as of December 1,
+2026 (release `v0.3.5`; later sections are dated by the beta
 they describe, and a later entry supersedes an earlier one on the same
 point). Read `HANDOFF.md` for
 how things are built and where the evidence lives; this file is only the list.
@@ -14,7 +14,7 @@ Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
 
-## After 0.3.4 (December 1): controller input in the background
+## 0.3.5 (December 1): controller input in the background
 
 A RecompLauncher player (Switch Pro Controller, three monitors and a TV)
 reported controls going "a little janky at random times". Their log: 60 fps
