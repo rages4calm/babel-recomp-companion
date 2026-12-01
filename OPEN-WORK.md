@@ -14,6 +14,18 @@ Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
 
+## After 0.3.4 (December 1): controller input in the background
+
+A RecompLauncher player (Switch Pro Controller, three monitors and a TV)
+reported controls going "a little janky at random times". Their log: 60 fps
+outside the settings menu, and the controller reconnected once (a Bluetooth
+dropout would feel like this). Changed: the game no longer reads controllers
+while its window is not in front (SDL's default; it was inherited as on), so a
+press meant for another window or an overlay cannot also move Will. SDL 3.4's
+source confirms releases still arrive in the background. Not checked on a real
+controller (needs a person: switch windows while holding a direction, come
+back, nothing should be held). Asked the player what "janky" looks like.
+
 ## 0.3.4 (November 30): RecompLauncher Easy Setup
 
 RecompLauncher now asks for the player's ROM and checks it against the CRC32

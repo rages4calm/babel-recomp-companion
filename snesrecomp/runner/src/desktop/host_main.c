@@ -5693,7 +5693,10 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
   if (g_config.audio_samples <= 0 || ((g_config.audio_samples & (g_config.audio_samples - 1)) != 0))
     g_config.audio_samples = kDefaultSamples;
 
-  SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "1");
+  /* Controllers only while the game window is in front (SDL's default). With
+   * "1" a press meant for another window, Steam's or RecompLauncher's overlay
+   * also moved the game; SDL still delivers releases, so nothing sticks. */
+  SDL_SetHint(SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS, "0");
 
   // set up SDL
   SDL_SetMainReady();

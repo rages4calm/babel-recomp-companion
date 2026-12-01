@@ -381,6 +381,11 @@ Local deltas to the vendored runner from the owner's first playtest
   that player and prints what reached the guest and which command it resolved
   to, never running a shortcut. ROM-free check of the parsers:
   `scripts/test_input_bindings.py`.
+- `desktop/host_main.c` (December 1): `SDL_HINT_JOYSTICK_ALLOW_BACKGROUND_EVENTS`
+  is "0" (SDL's default) instead of the inherited "1", so a controller only
+  drives the game while its window is in front (a player from RecompLauncher
+  reported janky controls; RecompLauncher's guide asks for this). SDL 3.4
+  still delivers releases in the background, so no button sticks.
 - `desktop/host_main.c`: `snesrecomp_host_seat_gamepad_id(seat)` returns the
   SDL joystick id seated as that player (-1: none, raw joystick); the game's
   controller rumble (`src/iog_rumble.c`) addresses player 1's pad with it.
