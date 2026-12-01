@@ -10,9 +10,8 @@
  * the art is shipped: it is the player's ROM, drawn by the game.
  *
  * Paused, there is no menu of pages: Start opens the area map and its Back
- * returns to the game; the achievements open from the settings menu (or the
- * Companion key) and their Back returns where they came from. Save states
- * have their own keys and the framework's browser. Beside the running game
+ * returns to the game. Save states have their own keys and the framework's
+ * browser. Beside the running game
  * (Dual / Flip Grip): ITEMS (equip by pad or touch), STATUS, MAP (the area
  * around the player, live), SAVES, SETTINGS. Composed at the game's 256x224.
  */
@@ -34,27 +33,24 @@
 #include "iog_companion.h"
 #include "iog_inventory.h"
 #include "iog_map_host.h"
-#include "companion_achievements/presentation.h"
 int IogCompletionPercent(void);
 #include "iog_i18n.h"
 
 extern Ppu *g_ppu;
 
-enum { kW = 256, kH = 224, kCapW = 512, kCapH = 240, kMaxScale = 4 };
+enum { kW = 256, kH = 224, kCapW = 512, kCapH = 240 };
 enum { kPadSelect = 0x004 };
 /* The page list exists only on the Dual / Flip Grip second screen, which
  * sits beside the running game. Paused, g_page is the one thing on view: the
- * full map or the achievements. */
-enum { kPageSaves, kPageMap, kPageAchievements, kPageSettings, kPageCount,
+ * full map. */
+enum { kPageSaves, kPageMap, kPageSettings, kPageCount,
        kLiveItems = kPageCount, kLiveStatus, kPageKinds, kLiveCount = 5 };
-static const char *const kPageNames[kPageKinds] = {"Saves", "Map", "Achievements", "Config", "Items", "Status"};
+static const char *const kPageNames[kPageKinds] = {"Saves", "Map", "Config", "Items", "Status"};
 static const int kLivePages[kLiveCount] = {kLiveItems, kLiveStatus, kPageMap, kPageSaves, kPageSettings};
 
 static uint32_t g_inv[kCapW * kCapH];
 static int g_inv_w, g_have_inv;
 static uint32_t g_canvas[kW * kH];                              /* composed at 1x */
-static uint32_t g_panel[kW * kMaxScale * kH * kMaxScale];       /* presented at g_scale */
-static int g_scale = 2;
 
 static int g_open, g_page = kPageSaves, g_live_page = kLiveItems, g_slot, g_save_slot, g_confirm = -1;
 /* Live (Dual / Flip Grip): drawn beside the running game every frame. */
@@ -63,7 +59,6 @@ static uint8_t g_inv_items[16];   /* the inventory the capture shows */
 static uint32_t g_prev_nav;
 static int g_ptr_down;
 static int g_map_requested,g_map_start_held,g_map_start_consumed;
-static int g_ach_requested, g_from_settings;   /* achievements asked for by the settings menu */
 
 int IogHostPadLabel(uint32_t snes_bit, char label[8], uint32_t *color);
 static int PadPresent(void) { char l[8]; uint32_t c; return IogHostPadLabel(SNES_PAD_B, l, &c) != 0; }
@@ -105,7 +100,6 @@ static int InPlayQuiet(void)
 int IogCompanionInput(uint32_t *human)
 {
     if(!human||RtlSpeculativeFrame())return 0;
-    if(g_ach_requested)return 1;   /* the settings menu's Achievements row */
     const int held=!!(*human&SNES_PAD_START);
     if(!held){g_map_start_held=g_map_start_consumed=0;return 0;}
     const int pressed=!g_map_start_held;g_map_start_held=1;
@@ -334,7 +328,7 @@ static const char *T(const char *en)
 {
     static const char *const kEs[][2] = {
         {"Items", "Objetos"}, {"Status", "Estado"}, {"Saves", "Partida"}, {"Config", "Ajustes"},
-        {"Map", "Mapa"}, {"Achievements", "Logros"},
+        {"Map", "Mapa"},
         {"Touch to choose", "Toca para elegir"},
         {"A: Equip", "A: Equipar"}, {"(empty)", "(vacío)"}, {"Equipped", "Equipado"},
         {"Slot %02d", "Ranura %02d"}, {"Empty", "Vacía"}, {"Completed", "Completado"},
@@ -343,7 +337,7 @@ static const char *T(const char *en)
         {"Display and sound", "Pantalla y sonido"}, {"Language and text", "Idioma y texto"},
         {"Map and radar buttons", "Botones de mapa y radar"}, {"Cheats", "Trucos"},
         {"Save states, reset, quit", "Estados, reiniciar, salir"},
-        {"No area map here", "Sin mapa aquí"}, {"Achievements unavailable", "Logros no disponibles"},
+        {"No area map here", "Sin mapa aquí"},
         {"A: Zoom", "A: Zoom"}, {"Exit", "Salida"}, {"Chest", "Cofre"},
         {"A again: LOAD", "A otra vez: CARGAR"}, {"X again: SAVE", "X otra vez: GUARDAR"},
         {"A: Load", "A: Cargar"}, {"X: Save", "X: Guardar"}, {"A: Settings", "A: Ajustes"},
@@ -380,9 +374,8 @@ static void Frame(int x, int y, int w, int h, uint32_t c)
 enum { kText = 0xFFFFFF, kHi = 0xFFE890, kGold = 0xF8D050, kTeal = 0x73E6CE, kDim = 0x8C8CA5 };
 
 /* The page rows in the list box's interior (159..209). */
-enum { kPageRowY = 160, kHintRows = 4 };
+enum { kPageRowY = 160 };
 static int PageRowPitch(void) { return 10; }
-static const int kHintY[kHintRows] = {160, 173, 186, 200};
 static int ListW(void) { return 74; }
 static int HintX(void) { return 8 + ListW() + 9; }
 
@@ -399,34 +392,6 @@ static void PageList(void)
         if (p == Page()) Cursor(14, y, kHi);
         Text(22, y, T(kPageNames[p]), p == Page() ? kHi : kText);
     }
-}
-
-/* ---- button prompts ---------------------------------------------------------
- * A prompt names the control the player presses now: the controller button
- * bound to that SNES button, as the glyph printed on it, or the keyboard key
- * when no controller is in use. Glyphs are drawn on the scaled panel, over the
- * place the 1x page left for them; each prompt is also a pointer target. */
-enum { kActNone, kActActivate, kActSave, kActBack, kActPrev, kActNext };
-typedef struct { int x, y, x1, action; char glyph[8]; uint32_t color; } PromptAt;
-static PromptAt g_prompts[12];
-static int g_prompt_count;
-
-static int GlyphK(void) { return g_scale >= 3 ? 2 : 1; }
-static int GlyphCells(const char *glyph, uint32_t color)
-{
-    return (IogMapUiGlyphWidth(glyph, color, GlyphK()) + g_scale - 1) / g_scale + 3;
-}
-
-static int Prompt(int x, int y, uint32_t bit, const char *key, const char *text, uint32_t fg, int action)
-{
-    char glyph[8]; uint32_t color;
-    IogMapHostPrompt(bit, key, NULL, glyph, &color, NULL);
-    PromptAt *q = g_prompt_count < 12 ? &g_prompts[g_prompt_count++] : NULL;
-    if (q) { q->x = x; q->y = y; q->action = action; memcpy(q->glyph, glyph, 8); q->color = color; }
-    if (glyph[0]) x += GlyphCells(glyph, color);
-    if (text) { Text(x, y, T(text), fg); x += 8 * TextLen(T(text)); }
-    if (q) q->x1 = x;
-    return x;
 }
 
 static void HintBox(void) { Box(8 + ListW(), 151, 242 - ListW(), 65); }
@@ -575,58 +540,19 @@ static void DrawSettings(void)
     Text(HintX() + 1, 200, T("Touch to choose"), kTeal);
 }
 
-static int PanelScale(void)
-{
-    int w = 0, h = 0;
-    IogMapHostOverlaySize(&w, &h);
-    const int s = w / kW < h / kH ? w / kW : h / kH;
-    return s < 1 ? 1 : s > kMaxScale ? kMaxScale : s;
-}
-
+/* Live only: beside the running game, composed at 1x. */
 static void Compose(void)
 {
-    g_prompt_count = 0;
-    g_scale = g_live ? 2 : PanelScale();
-    if (!g_live) {           /* paused: only when the achievement browser could not open */
-        Notice("Achievements", "Achievements unavailable", NULL);
-        Box(8, 151, 242, 65);
-        Prompt(17, kHintY[3], SNES_PAD_B, "Esc", "Back", kTeal, kActBack);
-    } else switch (Page()) {
+    switch (Page()) {
     case kLiveItems: DrawItems(); break;
     case kLiveStatus: DrawStatus(); break;
     case kPageSaves: DrawSaves(); break;
     case kPageMap: DrawLiveMap(); break;
     default: DrawSettings(); break;
     }
-    if (g_live) return;
-    const int S = g_scale, pw = kW * S;
-    for (int y = 0; y < kH; y++) {
-        uint32_t *row = g_panel + (size_t)(y * S) * pw;
-        for (int x = 0; x < kW; x++) {
-            const uint32_t c = g_canvas[y * kW + x] | 0xFF000000u;
-            for (int i = 0; i < S; i++) row[x * S + i] = c;
-        }
-        for (int j = 1; j < S; j++) memcpy(row + (size_t)j * pw, row, (size_t)pw * 4);
-    }
-    const int k = GlyphK();
-    for (int i = 0; i < g_prompt_count; i++) {
-        const PromptAt *q = &g_prompts[i];
-        if (q->glyph[0])
-            IogMapUiGlyphDraw(g_panel, pw, kH * S, q->x * S, q->y * S + (8 * S - IOG_MAP_UI_GLYPH_HEIGHT * k) / 2,
-                              q->glyph, q->color, k);
-    }
 }
-
 /* ---- actions ---------------------------------------------------------------- */
-static void Close(void) { IogAchievementUiClose();IogMapHostClose();g_open = 0; g_from_settings = 0; }
-
-/* Back: to the settings menu when the achievements were opened from it. */
-static void Leave(void)
-{
-    const int settings = g_from_settings;
-    Close();
-    if (settings) snes_settings_menu_open();
-}
+static void Close(void) { IogMapHostClose(); g_open = 0; }
 
 /* Live only. */
 static void SetPage(int p)
@@ -684,11 +610,6 @@ static void SaveHere(void)
     }
 }
 
-static void Back(void)
-{
-    if (!g_live) Leave();
-}
-
 static void Move(int dx, int dy)
 {
     if (Page() == kLiveItems) {
@@ -705,35 +626,17 @@ static void Move(int dx, int dy)
 }
 
 /* ---- host hooks ------------------------------------------------------------- */
-void IogCompanionRequestAchievements(void) { g_ach_requested = 1; g_from_settings = 1; }
-
-/* Start (g_map_requested): the area map. Otherwise the achievements: the
- * settings menu's row, or the Companion key. */
+/* Start (g_map_requested): the area map. Nothing else opens paused. */
 int IogCompanionOpen(void)
 {
-    const int map = g_map_requested && !g_ach_requested;
-    g_map_requested = g_ach_requested = 0;
+    const int map = g_map_requested;
+    g_map_requested = 0;
     g_prev_nav = ~0u;
     g_live = 0;
     g_ptr_down = 0;
     if (g_snes) IogMapHostNotePad(PadPresent() != 0);
-    if (map) {
-        g_from_settings = 0;
-        if (!g_snes || !Rd(0x09AA) || !IogMapHostOpen()) return 0;
-        g_page = kPageMap;
-        g_open = 1;
-        return 1;
-    }
-    g_page = kPageAchievements;
-    IogAchievementUiOpen(g_prev_nav);
-    if (!IogAchievementUiIsOpen()) {
-        /* The notice is drawn in the menu's art, which needs the game in play. */
-        if (!InPlayQuiet() || (!g_have_inv && !IogCompanionCaptureInventory())) {
-            if (g_from_settings) snes_settings_menu_open();
-            g_from_settings = 0;
-            return 0;
-        }
-    }
+    if (!map || !g_snes || !Rd(0x09AA) || !IogMapHostOpen()) return 0;
+    g_page = kPageMap;
     g_open = 1;
     return 1;
 }
@@ -748,20 +651,11 @@ void IogCompanionNav(uint32_t in, uint32_t ticks)
         if (p) IogMapHostNotePad(PadPresent() != 0);
         /* Start, which opened the screen, also returns to the game from any page. */
         if (p & SNES_PAD_START) { Close(); return; }
-        if (g_page == kPageAchievements && IogAchievementUiIsOpen()) {
-            if (p & SNES_PAD_B) { Leave(); return; }
-            IogAchievementUiNav(in & ~(uint32_t)SNES_PAD_B, ticks);
-            return;
-        }
-        if (g_page == kPageMap && IogMapHostIsOpen()) {
-            IogMapHostNav(in,ticks);
-            if(!IogMapHostIsOpen())Close();   /* its Back returns to the game */
-            return;
-        }
-        if (p & (SNES_PAD_B | SNES_PAD_A)) Leave();   /* the notice */
+        if (IogMapHostIsOpen()) IogMapHostNav(in,ticks);
+        if(!IogMapHostIsOpen())Close();   /* its Back returns to the game */
         return;
     }
-    if (p & SNES_PAD_B) { Back(); return; }
+    if (p & SNES_PAD_B) return;
     if (p & SNES_PAD_L) StepPage(-1);
     if (p & SNES_PAD_R) StepPage(1);
     if (p & SNES_PAD_A) Activate();
@@ -776,17 +670,9 @@ void IogCompanionKey(int key, int repeat)
 {
     if(repeat&&(key=='m'||key=='i'||key==27||key=='q'||key=='e'))return;
     IogMapHostNotePad(false);   /* a key was pressed: name keys in the prompts */
-    if (g_open && g_page == kPageAchievements && IogAchievementUiIsOpen()) {
-        if (key == 27 || key == 'i') Leave(); else IogAchievementUiKey(key);
-        return;
-    }
-    if(g_open&&g_page==kPageMap&&IogMapHostIsOpen()){
-        IogMapHostKey(key,repeat);
+    if (g_open) {
+        if (IogMapHostIsOpen()) IogMapHostKey(key,repeat);
         if(!IogMapHostIsOpen())Close();
-        return;
-    }
-    if (g_open) {   /* the notice */
-        if (key == 27 || key == 'i' || key == '\r' || key == ' ') Leave();
         return;
     }
     /* SDL keycodes: Escape, I, arrows, Enter, Q/E pages, S save, M map. */
@@ -806,29 +692,16 @@ void IogCompanionKey(int key, int repeat)
 
 void IogCompanionPointer(int px, int py, int down)
 {
-    if (g_open && g_page == kPageAchievements && IogAchievementUiIsOpen()) {
-        IogAchievementUiPointer(px, py, down);
-        if (!IogAchievementUiIsOpen()) Leave();
-        return;
-    }
-    if(g_open&&g_page==kPageMap&&IogMapHostIsOpen()){
-        IogMapHostPointer(px,py,down);
+    if (g_open) {
+        if (IogMapHostIsOpen()) IogMapHostPointer(px,py,down);
         if(!IogMapHostIsOpen())Close();
         return;
     }
-    g_live = !g_open;
-    const int scale = g_live ? 2 : g_scale;   /* panel -> 1x */
-    const int x = px / scale, y = py / scale;
+    g_live = 1;
+    const int x = px / 2, y = py / 2;    /* the live panel is drawn at 2x */
     const int was = g_ptr_down;
     g_ptr_down = down;
     if (!down || was) return;            /* act on the press */
-    if (!g_live) {                       /* the notice: its one prompt */
-        for (int i = 0; i < g_prompt_count; i++) {
-            const PromptAt *q = &g_prompts[i];
-            if (x >= q->x - 2 && x < q->x1 + 2 && y >= q->y - 3 && y < q->y + 11) { Leave(); return; }
-        }
-        return;
-    }
     /* Page list. */
     const int row0 = kPageRowY - (PageRowPitch() - 8) / 2;   /* a row's band is centred on its text */
     if (x >= 10 && x < 8 + ListW() - 6 && y >= row0 && y < row0 + PageRowPitch() * PageTotal()) {
@@ -867,20 +740,7 @@ void IogCompanionPointer(int px, int py, int down)
 
 int IogCompanionImage(const uint32_t **px, int *w, int *h)
 {
-    if (!g_open) return 0;
-    if (g_page == kPageAchievements && IogAchievementUiImage(px, w, h)) return 1;
-    if(g_page==kPageMap&&IogMapHostImage(px,w,h))return 1;
-    g_live = 0;
-    Compose();
-    *px = g_panel;
-    *w = kW * g_scale;
-    *h = kH * g_scale;
-    return 1;
-}
-
-int IogCompanionAchievementQuiet(void)
-{
-    return !g_open && InPlayQuiet();
+    return g_open && g_page == kPageMap && IogMapHostImage(px, w, h);
 }
 
 /* The live picture, at 1x. Before the first capture (or outside play)
@@ -956,31 +816,4 @@ void IogCompanionAfterFrame(void)
             }
         }
     }
-    /* IOG_COMPANION_TEST=<frame>: open the achievements there, as the settings
-     * menu's row does, and write companion.ppm. */
-    static long test_at = -2;
-    if (test_at == -2) {
-        const char *v = getenv("IOG_COMPANION_TEST");
-        test_at = v ? strtol(v, NULL, 0) : -1;
-    }
-    extern int snes_frame_counter;
-    if (test_at < 0 || snes_frame_counter < test_at || !InPlayQuiet())
-        return;
-    test_at = -1;
-    IogCompanionRequestAchievements();
-    g_from_settings = 0;
-    const uint32_t *px = NULL;
-    int w = 0, h = 0;
-    if (!IogCompanionOpen() || !IogCompanionImage(&px, &w, &h)) return;
-    FILE *f = fopen("companion.ppm", "wb");
-    if (f) {
-        fprintf(f, "P6\n%d %d\n255\n", w, h);
-        for (int i = 0; i < w * h; i++) {
-            const uint32_t p = px[i];
-            fputc(p >> 16 & 255, f); fputc(p >> 8 & 255, f); fputc(p & 255, f);
-        }
-        fclose(f);
-    }
-    fprintf(stderr, "[companion] achievements written %dx%d (browser=%d)\n", w, h, (int)IogAchievementUiIsOpen());
-    Close();
 }

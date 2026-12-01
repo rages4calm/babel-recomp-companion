@@ -98,3 +98,13 @@ Choose Illusion of Time ROM… → your ROM (the status names its language) → 
 Apply changes → Play; the title screen and first dialogue are in that language; Ctrl+L
 cycles languages; back in the launcher choose English and Apply, and the game starts in
 English.
+
+## RetroAchievements window (December 1)
+
+`build.ps1 -Test` runs the sign-in against a fake network (`tests/RetroAchievementsTests.cs`:
+the `r=login2` form and User-Agent, the two-line `retroachievements.token`, the
+`[General] RetroAchievements` switch edited in place, refusals, no partial config.ini).
+`tests/ui --retroachievements <fresh folder>` drives the window itself, never shown and
+never reaching retroachievements.org (11 checks; with `GAIA_UI_SHOW=1` on a hidden desktop
+it draws `retroachievements.png`). The click-through checks the rail button opens the window
+signed out; it was updated but not run. No real account was used.

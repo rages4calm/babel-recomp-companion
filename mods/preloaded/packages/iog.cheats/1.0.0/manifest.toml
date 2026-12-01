@@ -88,7 +88,7 @@ id = "iog.cheat.stats"
 [[feature]]
 id = "room_rewards"
 name = "Room-clear rewards"
-description = "Multiply newly earned stock room-clear stat rewards. HP capped at 40; strength and defense at 99. Does not multiply loaded progress or affect movement. Local achievements are ineligible for the rest of a session after any cheat is enabled. Disabled during minimum stats, New Game+, randomizer or Apocalypse Gaia."
+description = "Multiply newly earned stock room-clear stat rewards. HP capped at 40; strength and defense at 99. Does not multiply loaded progress or affect movement. RetroAchievements is off for the rest of a session after any cheat is enabled. Disabled during minimum stats, New Game+, randomizer or Apocalypse Gaia."
 group = "Cheats"
 default_enabled = false
 

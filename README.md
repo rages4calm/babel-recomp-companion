@@ -3,12 +3,12 @@
 Quintet's 1993 SNES adventure as a modern PC release: the game recompiled to
 native code, a true widescreen view drawn from the game's own scenery, an
 area map that fills in as you explore, a walkable world map, the GaiaLabs
-retranslation, achievements and optional orchestral MSU-1 music.
+retranslation, RetroAchievements and optional orchestral MSU-1 music.
 
 [Features](#features) · [How to play](#how-to-play) · [Development status](#development-status) ·
 [Build from source](#build-from-source) · [Discord](#community-and-contact) · [Credits](#thanks)
 
-**[Download the latest release](https://github.com/rages4calm/babel-recomp-companion/releases/latest)** (Windows) ·
+**[Download the latest release](https://github.com/rages4calm/babel-recomp-companion/releases/latest)** (Windows; Linux and macOS: [see the guide](docs/PLATFORMS.md)) ·
 **[Watch the trailer](https://youtu.be/wTd_WI3gQ_g)** ·
 **[See every display setting in real frames, up to 32:9](https://carl-prewitt.com/Illusion-of-Gaia-Showcase/)**
 
@@ -49,7 +49,7 @@ window's resolution; the others use the optional HD Mode 7 setting.
 | --- | --- |
 | ![Will and his friends crossing the walkable world map in Mode 7 perspective](docs/images/world-map.png) | ![The airplane over a Mode 7 ocean that reaches to the horizon](docs/images/ocean-flight.png) |
 
-### Maps, music, achievements
+### Maps, music, RetroAchievements
 
 - **Area map and radar.** Press **Start** wherever an area has a map: a
   scenery-based map that reveals as you explore, with exits and chests. A
@@ -70,9 +70,10 @@ window's resolution; the others use the optional HD Mode 7 setting.
   dream without the spotlight and a status display shown only where you
   can fight. The JP art loads through the game's own code, so it works
   natively and in the wide view.
-- **Achievements**, saved on your PC, with a controller-friendly browser in
-  the in-game settings that also says why progress is not being recorded
-  (cheats used, a save with over 50 Red Jewels, an unusable profile).
+- **[RetroAchievements](docs/RETROACHIEVEMENTS.md)**: sign in once in the
+  launcher and earn the official Illusion of Gaia set as you play, in Casual
+  mode. Cheats, the Randomizer, New Game+, Apocalypse Gaia and the European
+  language text turn it off for that session, and the game says why.
 - **Optional MSU-1 orchestral soundtrack**, imported and verified on the
   launcher's Soundtrack page. The original SNES music is the default.
 - **Conveniences you can switch on:** auto-run (walk to build speed; hold the
@@ -97,6 +98,8 @@ window's resolution; the others use the optional HD Mode 7 setting.
    if the launcher does not start.
 3. Run `illusion-of-gaia.Companion.exe`, choose your USA ROM on the **Game**
    page, press **Apply**, then **Play**.
+4. Optional: press **RetroAchievements** in the left column and sign in with
+   your retroachievements.org account to earn achievements (Casual mode).
 
 ### If something doesn't start
 
@@ -118,9 +121,9 @@ window's resolution; the others use the optional HD Mode 7 setting.
 
 | What | How to reach it |
 | --- | --- |
-| In-game settings (display, audio, achievements, HD scaling, status display, language, text and run options) | **Esc**, or **LT + R3** on a pad |
+| In-game settings (display, audio, RetroAchievements, HD scaling, status display, language, text and run options) | **Esc**, or **LT + R3** on a pad |
 | Area map | **Start** wherever the area has a map; **L** / **R** zoom, Back returns to the game |
-| Achievements | In-game settings → **Achievements**; or **I**, or **LT + L3** |
+| RetroAchievements | The launcher's **RetroAchievements** window (sign in, on or off); in-game settings → **RetroAchievements** |
 | Status display at the screen edges (optional, Wide view) | In-game settings → **Status display**; or the launcher's Cheats and Mods page |
 | Save state | **Shift + F1–F10**, or **LT + R** (slot 1) |
 | Load state | **F1–F10**, or **LT + L** (slot 1). Loading, and saving over a state, ask first |
@@ -132,7 +135,7 @@ window's resolution; the others use the optional HD Mode 7 setting.
 | Walkable world map | Leave a town; **Up** / **Down** walk, **Left** / **Right** turn, confirm to enter a place |
 | Fullscreen, pause, screenshot | **Alt + Enter**, **P**, **PrtSc** |
 
-![The in-game settings menu, opened with Esc: display, audio and the Illusion of Gaia options such as achievements, HD scaling, status display, language, hold to advance text, text speed and run](docs/images/settings-menu.png)
+![The in-game settings menu, opened with Esc: display, audio and the Illusion of Gaia options such as HD scaling, status display, language, hold to advance text, text speed and run](docs/images/settings-menu.png)
 
 LT is the left trigger (ZL on Nintendo pads, L2 on PlayStation). R3 and L3 are
 the stick clicks. Button names above are SNES buttons.
@@ -157,7 +160,7 @@ on the launcher's Game page to **Open the setup screen**.
 | Display | **Picture**: Wide view, Classic 16:9 or Original 4:3 (pick one). **Scaling**: sharp, smooth edges, soft or plain. Window mode and VSync |
 | Audio | Sound on or off, volume |
 | Input | Gamepad, deadzone, and **Button prompts**: Auto, SNES (classic) or Xbox |
-| Achievements | Your local progress |
+| RetroAchievements | Sign in to retroachievements.org, turn achievements on or off, sign out. See [RetroAchievements](docs/RETROACHIEVEMENTS.md) |
 | Soundtrack | Import an optional MSU-1 music pack. Off until you import one; the game plays the original SNES music |
 | Language | English, or Spanish, French or German from your own Illusion of Time ROM (see below) |
 | Cheats and Mods | Cheats, and the conveniences: **Enhanced world map**, **Status display at the screen edges**, run (auto-run or hold), text speed, use key items on the spot, Red Jewel sparkles, item stacking, equipped-item marker, quick item selection, hold to advance dialogue |
@@ -192,7 +195,7 @@ until you press **Update**.
 - The new build goes into a folder next to the current one, named after its version
   (for example `Games\Illusion of Gaia Companion\v0.2.0-beta.22`). The download is
   checked against the checksums GitHub publishes for it and refused if it does not match.
-- Your data comes along: `saves`, `UserData` (achievements), `msu1` (an imported
+- Your data comes along: `saves`, `UserData`, `retroachievements.token` (your sign-in), `msu1` (an imported
   soundtrack is moved, not copied), `screenshots`, `diagnostics`, `logs`, `config.ini`,
   `keybinds.ini`, `rom.cfg`, your mod choices, a ROM kept in the folder and any other
   file you added. Paths that pointed into the old folder are updated, and so is a
@@ -295,8 +298,10 @@ This port stands on the work of many people. Thank you all.
   of this fork. mr0ta no longer works on this project; to support the
   original author, visit the Babel Recomp repository.
 - **[CompanionLauncher](https://github.com/rages4calm/companion-launcher)**
-  and **[CompanionAchievements](https://github.com/rages4calm/companion-achievements)**
-  — shared Companion integrations by Carl Prewitt Jr. and contributors (MIT).
+  — the shared Companion launcher by Carl Prewitt Jr. and contributors (MIT).
+- **[RetroAchievements](https://retroachievements.org)** and its
+  **[rcheevos](https://github.com/RetroAchievements/rcheevos)** library (MIT),
+  and the authors of the [Illusion of Gaia set](https://retroachievements.org/game/945).
 
 - **[snesrecomp](https://github.com/RetroPortingToolKit/snesrecomp)** — the
   SNES static-recompilation framework this port is built on, by Matthew

@@ -2,7 +2,7 @@
 // Pick a scene, press Play: a fresh private session folder is made from the
 // Showcase runtime (a copy of the installed game, no player data), the scene's
 // checkpoint and the scene's own settings, and the game starts there. The
-// owner's install, saves and achievements are never written.
+// owner's install, saves and RetroAchievements sign-in are never written.
 //
 //   Scene Picker.exe                      the picker
 //   Scene Picker.exe --self-check         every baseline, runtime file, the ROM and the
@@ -95,7 +95,7 @@ static class Paths {
     }
 
     // What the runtime takes from an install: the game, its art, text and mod packages,
-    // and the owner's settings as templates. Never saves, achievements, soundtrack,
+    // and the owner's settings as templates. Never saves, the RetroAchievements sign-in, soundtrack,
     // screenshots, logs or diagnostics.
     static readonly string[] RuntimeFiles = { "babel-recomp.exe", "config.ini", "keybinds.ini" };
     static readonly string[] RuntimeDirs = { "assets", "i18n", Path.Combine("mods", "preloaded", "packages") };
@@ -246,7 +246,7 @@ static class Session {
         var text = File.ReadAllText(Path.Combine(Paths.Runtime, "config.ini"));
         var picture = s.Picture ?? "wide";
         var set = new (string Section, string Key, string Value)[] {
-            ("General", "Autosave", "1"),            // loads slot 1 (save0.sav, the checkpoint) at start; no --script, so achievements stay live
+            ("General", "Autosave", "1"),            // loads slot 1 (save0.sav, the checkpoint) at start; no --script
             ("General", "SkipLauncher", "1"),
             ("General", "RunAhead", "0"),
             ("Graphics", "Fullscreen", fullscreen ? "1" : "0"),   // 1 = desktop fullscreen (the 1080p display)
@@ -438,7 +438,7 @@ sealed class Picker : Form {
             AutoSize = true, MaximumSize = new(700, 0), Margin = new(0, 12, 0, 10), Font = new("Segoe UI", 10) });
         status.ForeColor = Good; status.Margin = new(0, 6, 0, 8); detail.Controls.Add(status);
         detail.Controls.Add(new Label {
-            Text = "Record manually in OBS. Stop recording before resetting.\nEvery Play starts a private session; your saves, settings and achievements stay untouched.",
+            Text = "Record manually in OBS. Stop recording before resetting.\nEvery Play starts a private session; your saves and settings stay untouched.",
             AutoSize = true, MaximumSize = new(700, 0), ForeColor = Muted });
         layout.Controls.Add(detail, 1, 1); Controls.Add(layout);
         scenes.DataSource = Scenes.Read();

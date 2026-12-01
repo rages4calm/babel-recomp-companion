@@ -29,7 +29,9 @@ Fix neighboring rooms and transitions too; scene admission is not visual approva
   executable only: the generated C source, the ROM and everything else in the
   rule above still never go into the repository or a package.
 - Keep one bounded scratch batch under ignored .local/; compact completed evidence.
-- Use shared CompanionLauncher/CompanionAchievements contracts. Do not add UI
+- Use shared CompanionLauncher contracts. Achievements are RetroAchievements,
+  Casual only (docs/RETROACHIEVEMENTS.md); never re-add a local achievement
+  system or a Hardcore claim. Do not add UI
   options for unimplemented engine features. Preserve native settings and owner data.
 - For game interface design and review, use the
   [Game UI/UX skill](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/blob/main/skills/disciplines/game-ui-ux/SKILL.md)

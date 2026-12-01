@@ -27,6 +27,8 @@
 #include "snes/cart.h"
 #include "snes/interp_bridge.h"
 #include "snes/snes.h"
+#include "iog_ra.h"
+void SnesRa_SetBlocked(const char *why);   /* snes_ra.h (runner achievements) */
 
 /* Apply an IPS file to rom[0..size). The image does not grow: a record past
  * the end refuses the whole patch (checked before anything is written). */
@@ -117,6 +119,7 @@ static void ActivateApocalypse(void)
         return;
     }
     interp_bridge_set_interpret_all(1);
+    SnesRa_SetBlocked(IOG_RA_APOCALYPSE);   /* not the game the set was written for */
     /* Activation runs after GameInitialize verified the original image.
      * Revalidate the now-patched cartridge and discard pending pictures;
      * stock-only visual metadata must not survive a successful late patch. */

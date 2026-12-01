@@ -4683,10 +4683,10 @@ static void LauncherSeed(RecompLauncherCSettings *ls, RecompLauncherCGameInfo *g
   }
 
   memset(gi, 0, sizeof(*gi));
-#if defined(SNESRECOMP_DISABLE_RETROACHIEVEMENTS)
-  gi->achievements = NULL;
-#else
+#if defined(RECOMP_LAUNCHER) && !defined(SNESRECOMP_DISABLE_RETROACHIEVEMENTS)
   gi->achievements = &kLauncherAchievements;
+#else
+  gi->achievements = NULL;
 #endif
   /* SNES system identity (theme, platform label, ROM noun). One profile
    * call keeps the identity from drifting across SNES titles. */
@@ -4793,10 +4793,6 @@ static void LauncherSeed(RecompLauncherCSettings *ls, RecompLauncherCGameInfo *g
     snesrecomp_codegen_host_autowire(gi, gi->name);
 #endif
   if (game->configure_launcher) game->configure_launcher(gi);
-#if defined(SNESRECOMP_DISABLE_RETROACHIEVEMENTS)
-  /* Apply after every profile/title provider: none may re-expose account UI. */
-  gi->achievements = NULL;
-#endif
 }
 
 /* The player's edits, into g_config and the file. Runs on EVERY way out of
@@ -5311,10 +5307,6 @@ int snesrecomp_desktop_main(const SnesDesktopHostGame *game, int argc, char **ar
   }
   if (game->editable_state_menu_controller && !g_config.state_menu_pad_binding)
     g_config.state_menu_pad_binding = SNES_HOST_STATE_MENU_PAD_DEFAULT;
-#if defined(SNESRECOMP_DISABLE_RETROACHIEVEMENTS)
-  /* A legacy config cannot opt this edition back into service integration. */
-  g_config.retroachievements = false;
-#endif
 #if defined(__vita__)
   /* What the Vita can afford, whatever config.ini says: SDL's GXM renderer,
    * no 4x Mode 7, no run-ahead, frames skipped when it falls behind. */
@@ -6827,7 +6819,7 @@ error_reading:;
   snes_netplay_shutdown();
   snes_host_lobby_shutdown();
 #endif
-  SnesRa_Shutdown();
+  SnesRa_Quit(3000);   /* unlocks earned just before quitting: up to 3 s, never a timeout */
   snes_rewind_shutdown();
   snes_runahead_shutdown();
 #if defined(SNESRECOMP_HOST_HAS_BLEND)

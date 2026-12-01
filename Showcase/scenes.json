@@ -4,7 +4,7 @@
     "Title": "Launcher / PC features",
     "Slug": "Launcher",
     "Kind": "launcher",
-    "Shot": "Opens your installed Companion launcher. Move slowly through Display (Picture, Scaling), Input and the Controls window, Cheats and Mods, Soundtrack and Achievements; open the Update window to show it, then close it. 3-5 s per page. Do not press Apply, Play or Update.",
+    "Shot": "Opens your installed Companion launcher. Move slowly through Display (Picture, Scaling), Input and the Controls window, Cheats and Mods, Soundtrack and RetroAchievements (do not sign in on camera); open the Update window to show it, then close it. 3-5 s per page. Do not press Apply, Play or Update.",
     "Caption": "The Companion Launcher: picture, scaling, controls, mods, soundtrack and updates in one place.",
     "Settings": "Your installed launcher as it is (not a private copy): leave every setting unchanged."
   },
@@ -119,7 +119,7 @@
     },
     "Shot": "Freedan stands in Castoth's chamber; the boss rises after a few seconds. Fight: hit the hands and then the head with X, move between them, 40-60 s.",
     "Caption": "Boss fight: Castoth, Inca Ruins.",
-    "Settings": "Standard set + Refill HP cheat ON, so a take never ends in a game over (the life bar refills). Achievements pause because of the cheat. The chapter's story flags are set so the boss is there, with Freedan (or Shadow) and maximum life, strength and defence."
+    "Settings": "Standard set + Refill HP cheat ON, so a take never ends in a game over (the life bar refills). RetroAchievements is off because of the cheat. The chapter's story flags are set so the boss is there, with Freedan (or Shadow) and maximum life, strength and defence."
   },
   {
     "Id": "13",
@@ -341,15 +341,5 @@
       "iog.gaialabs/jp_viper": true,
       "iog.cheats/infinite_hp": true
     }
-  },
-  {
-    "Id": "30",
-    "Title": "Achievement / Behind the Hedge",
-    "Slug": "Achievement_Hedge",
-    "Kind": "game",
-    "Baseline": "hedge",
-    "Shot": "Will stands below Freejia's hedges. Walk Up into the hedge while tapping X until the hidden man speaks; advance his lines with X. The achievement notice appears; keep recording 5 s. Then Esc > Achievements to show it unlocked, 30 s.",
-    "Caption": "Achievements, saved on your PC: a secret unlocks with an in-game notice.",
-    "Settings": "Standard set, no cheats, so achievements record. They go to this session's own folder: a throwaway profile, never your real progress. Checkpoint: a new game with no story flags, warped here with a new game's stats; one flag: $64 (Freejia arrival scene done); the secret's own flag $E1 is clear."
   }
 ]

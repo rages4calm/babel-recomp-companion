@@ -3,7 +3,11 @@
 The default is an interpreter-only build with no ROM-derived code. --native
 packages a build that contains compiled game code instead; the owner decided
 on November 26, 2026 to publish those as binaries. Generated source, ROMs and
-player data stay out of the package either way."""
+player data stay out of the package either way.
+
+Linux and macOS tags (linux-*, macos-*) produce a .tar.gz instead of a .zip,
+with the executable bit set on the game, and the player guide for those
+platforms (docs/PLATFORMS.md) as the START HERE file."""
 from __future__ import annotations
 import argparse
 import hashlib
@@ -11,10 +15,16 @@ import json
 from pathlib import Path
 import re
 import shutil
+import tarfile
 import tempfile
 import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
+# The Windows Companion launcher's updater downloads exactly
+# babel-recomp-<version>-windows-x86_64.zip (companion/UpdateService.cs). Only
+# the full local release (native game + launcher) may carry that name.
+WINDOWS_RELEASE_TAG = "windows-x86_64"
+POSIX_TAG_PREFIXES = ("linux-", "macos-")
 PUBLIC_ID = b"IOG_EXECUTION=interpreter-only;rom-derived-code=none"
 PRIVATE_ID = b"IOG_EXECUTION=mixed-aot;rom-derived-code=private"
 FORBIDDEN_SUFFIXES = {".sfc", ".smc", ".srm", ".sav", ".state", ".thumb",
@@ -25,8 +35,6 @@ FORBIDDEN_NAMES = {"rom.cfg", "config.ini", "config.local.ini", "ra.ini",
 
 def validate_build(build: Path, native: bool = False) -> Path:
     cache = (build / "CMakeCache.txt").read_text(encoding="utf-8")
-    if re.search(r"^IOG_ACHIEVEMENT_TEST_INPUT:BOOL=(ON|TRUE|1|YES)$", cache, re.M | re.I):
-        raise ValueError("This build lets automated input record achievements (IOG_ACHIEVEMENT_TEST_INPUT); never package it")
     interpreter = re.search(r"^SNESRECOMP_INTERPRETER_ONLY:BOOL=(ON|TRUE|1)$", cache, re.M)
     if native and interpreter:
         raise ValueError("--native needs a build with SNESRECOMP_INTERPRETER_ONLY=OFF")
@@ -53,6 +61,32 @@ def validate_payload(stage: Path) -> None:
             raise ValueError(f"Private/player data in package: {path.relative_to(stage)}")
 
 
+def write_tarball(archive: Path, stage: Path, executable: Path) -> None:
+    """A .tar.gz of one top folder with normalized owners and modes.
+
+    Modes are set here rather than read from disk, so a package made on any
+    host (including Windows, which has no executable bit) extracts with the
+    game runnable and everything else plain read/write files."""
+    def entry(info: tarfile.TarInfo, path: Path) -> tarfile.TarInfo:
+        info.uid = info.gid = 0
+        info.uname = info.gname = ""
+        info.mode = 0o755 if path.is_dir() or path == executable else 0o644
+        return info
+
+    with tarfile.open(archive, "w:gz", format=tarfile.PAX_FORMAT) as tar:
+        top = stage.name
+        tar.addfile(entry(tar.gettarinfo(stage, top), stage))
+        for source in sorted(stage.rglob("*")):
+            if source.is_symlink() or not (source.is_file() or source.is_dir()):
+                raise ValueError(f"Unsupported file in package: {source.relative_to(stage)}")
+            info = entry(tar.gettarinfo(source, f"{top}/{source.relative_to(stage).as_posix()}"), source)
+            if source.is_file():
+                with source.open("rb") as handle:
+                    tar.addfile(info, handle)
+            else:
+                tar.addfile(info)
+
+
 def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = None,
             gaialabs: Path | None = None, native: bool = False) -> Path:
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", tag):
@@ -62,9 +96,18 @@ def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = N
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9.+_-]*", version):
         raise ValueError("Invalid VERSION")
     name = f"babel-recomp-{version}-{tag}"
+    posix = tag.startswith(POSIX_TAG_PREFIXES)
+    if tag == WINDOWS_RELEASE_TAG and companion is None:
+        raise ValueError(f"'{WINDOWS_RELEASE_TAG}' is the Windows release the launcher updates to; "
+                         "it needs --companion (use another tag for test builds)")
+    if posix:
+        if binary.name != "babel-recomp":
+            raise ValueError(f"{tag} needs the Linux/macOS executable 'babel-recomp'")
+        if native:
+            raise ValueError("Linux and macOS packages are interpreter-only")
     dist = root / "dist"
     dist.mkdir(exist_ok=True)
-    destination = dist / f"{name}.zip"
+    destination = dist / f"{name}.tar.gz" if posix else dist / f"{name}.zip"
     # Unique staging is removed on success/failure; replace an existing archive
     # only after the whole payload passes validation.
     with tempfile.TemporaryDirectory(prefix=".package-", dir=dist) as tmp:
@@ -97,7 +140,11 @@ def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = N
                 shutil.copy2(source, dest / "i18n" / filename)
             for filename in ("GAIALABS-NOTICE.md", "GPL-3.0.txt"):
                 shutil.copy2(root / "res/release" / filename, dest / "i18n" / filename)
-        if (root / "res/release/START HERE.txt").is_file():
+        if posix:
+            # The Windows START HERE describes the Companion launcher, which
+            # these packages do not have; the platform guide replaces it.
+            shutil.copy2(root / "docs/PLATFORMS.md", stage / "START HERE.md")
+        elif (root / "res/release/START HERE.txt").is_file():
             shutil.copy2(root / "res/release/START HERE.txt", stage)
         for document in ("LICENSE", "README.md", "MODS.md"):
             shutil.copy2(root / document, stage)
@@ -105,10 +152,10 @@ def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = N
             shutil.copy2(root / "README.es.md", stage)
         # Player-facing guides only; development records stay in the repository.
         (stage / "docs").mkdir()
-        for document in ("MSU1.md", "CHEATS-AND-MODS.md", "ACHIEVEMENTS-INTEGRATION.md"):
+        for document in ("MSU1.md", "CHEATS-AND-MODS.md", "RETROACHIEVEMENTS.md"):
             if (root / "docs" / document).is_file():
                 shutil.copy2(root / "docs" / document, stage / "docs")
-        if (root / "companion/README.md").is_file():
+        if not posix and (root / "companion/README.md").is_file():
             (stage / "companion").mkdir()
             shutil.copy2(root / "companion/README.md", stage / "companion")
             if (root / "companion/soundtrack-catalog.json").is_file():
@@ -124,8 +171,7 @@ def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = N
             # Explicit managed-app allowlist; exclude PDBs, caches and profiles.
             for filename in ("illusion-of-gaia.Companion.exe", "illusion-of-gaia.Companion.dll",
                              "illusion-of-gaia.Companion.deps.json", "illusion-of-gaia.Companion.runtimeconfig.json",
-                             "Companion.Launcher.Core.dll", "Companion.Launcher.Windows.dll",
-                             "assets/achievements/catalog.json"):
+                             "Companion.Launcher.Core.dll", "Companion.Launcher.Windows.dll"):
                 source = companion / filename
                 if source.is_symlink() or not source.is_file() or not source.resolve().is_relative_to(companion.resolve()):
                     raise ValueError(f"Missing or linked Companion artifact: {filename}")
@@ -154,17 +200,21 @@ def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = N
                     target.parent.mkdir(parents=True, exist_ok=True)
                     shutil.copy2(source, target)
                     notice_count += 1
-        for required in ("snesrecomp/LICENSE", "snesrecomp/THIRD_PARTY_ATTRIBUTION.md", "recomp-ui/LICENSE"):
+        for required in ("snesrecomp/LICENSE", "snesrecomp/THIRD_PARTY_ATTRIBUTION.md", "recomp-ui/LICENSE",
+                         "snesrecomp/third_party/rcheevos/LICENSE"):
             if not (stage / "licenses" / required).is_file():
                 raise ValueError(f"Required license missing: {required}")
         # CIA/VPK contain opaque payloads: a verified neighboring binary does
         # not establish their provenance, so do not silently copy them.
         validate_payload(stage)
-        archive = Path(tmp) / "verified.zip"
-        with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
-            for source in sorted(stage.rglob("*")):
-                if source.is_file():
-                    z.write(source, source.relative_to(stage.parent).as_posix())
+        archive = Path(tmp) / "verified.archive"
+        if posix:
+            write_tarball(archive, stage, executable=dest / binary.name)
+        else:
+            with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+                for source in sorted(stage.rglob("*")):
+                    if source.is_file():
+                        z.write(source, source.relative_to(stage.parent).as_posix())
         # The launcher's updater checks the download against this file (and
         # GitHub's own asset digest): attach it to the release next to the zip.
         digest = hashlib.sha256()
@@ -185,7 +235,8 @@ def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = N
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
-    parser.add_argument("tag")
+    parser.add_argument("tag", help="platform tag, e.g. windows-x86_64 (the Windows release, needs --companion), "
+                        "linux-x86_64, macos-arm64, macos-x86_64 (.tar.gz)")
     parser.add_argument("--companion", type=Path, help="Windows managed launcher output directory")
     parser.add_argument("--gaialabs", type=Path, help="folder holding the generated GaiaLabs dialogue pack and map data")
     parser.add_argument("--native", action="store_true",

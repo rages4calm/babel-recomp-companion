@@ -187,7 +187,7 @@ internal static class UpdateTests
         foreach (var pair in oldPackageFiles ?? new() { ["babel-recomp.exe"] = "engine v1", ["illusion-of-gaia.Companion.exe"] = "launcher v1", ["illusion-of-gaia.Companion.dll"] = "dll v1",
                      ["README.md"] = "old readme", ["mods/preloaded/catalog.toml"] = "catalog v1" }) Put(pair.Key, pair.Value);
         // Every kind of player data.
-        Put("UserData/Achievements/illusion-of-gaia/progress.json", "{\"unlocked\":3}");
+        Put("retroachievements.token", "player\ntoken\n");   // the RetroAchievements sign-in
         Put("UserData/Companion/updates.json", "{\"CheckOnStart\":false}");
         PutBytes("saves/save.srm", Enumerable.Range(0, 8192).Select(i => (byte)i).ToArray());
         Put("saves/states/slot1.state", "state");
@@ -225,7 +225,7 @@ internal static class UpdateTests
         Check(n == Path.Combine(f.Parent, "v0.2.0-beta.22"), "sibling folder named v<version>");
         string R(string rel) => File.ReadAllText(Path.Combine(n, rel));
         Check(R("babel-recomp.exe") == "engine v2" && R("README.md") == "new readme" && R("mods/preloaded/catalog.toml") == "catalog v2", "new package files win");
-        foreach (var rel in new[] { "UserData/Achievements/illusion-of-gaia/progress.json", "UserData/Companion/updates.json", "saves/save.srm", "saves/states/slot1.state",
+        foreach (var rel in new[] { "retroachievements.token", "UserData/Companion/updates.json", "saves/save.srm", "saves/states/slot1.state",
                      "screenshots/shot-001.png", "diagnostics/marks.json", "logs/run.log", "keybinds.ini", "gaia-launcher.ico",
                      "Illusion of Gaia (USA).sfc", "my notes.txt", "mods/custom/thing.toml" })
             Check(File.Exists(Path.Combine(n, rel)) && before[rel.Replace('/', '\\')] == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(n, rel)))), "carried exactly: " + rel);

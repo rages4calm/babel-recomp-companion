@@ -4,6 +4,7 @@ using System.Text.Json;
 /// <summary>
 /// Window tests for the launcher. Modes:
 ///   --language &lt;fresh scratch folder&gt;     Cheats and Mods Language tab, never shown: choose ROMs, apply, read back, render one PNG
+///   --retroachievements &lt;fresh folder&gt;   RetroAchievements window, never shown, fake network: sign in, token, config.ini switch, sign out
 ///   --pad &lt;scratch game folder&gt;            mock XInput: every button, trigger and chord through capture and the Controls window
 ///   --dpi &lt;babel-recomp.exe&gt; &lt;out dir&gt;     Controls window and its dialogs at 96/144/192 DPI (WM_DPICHANGED, as dotnet/winforms' own DPI tests)
 ///   --click &lt;launcher.exe&gt; &lt;rom&gt; &lt;report&gt;  UI Automation click-through of the real launcher process
@@ -22,6 +23,7 @@ internal static class UiTests
             return args[0] switch {
                 "--pad" => PadTests.Run(args[1]),
                 "--language" => LanguageWindowTests.Run(args[1]),
+                "--retroachievements" => RetroAchievementsWindowTests.Run(args[1]),
                 "--dpi" => DpiTests.Run(args[1], args[2]),
                 "--probe" => Probe(),
                 "--invoke" => ClickThrough.Invoke(int.Parse(args[1]), args[2], args[3]),
@@ -379,7 +381,7 @@ internal static class DpiTests
             }
             // The dialogs open on the same monitor, with the window's (scaled) font.
             Dialog(new CaptureForm("Player 1 · SNES A", true, false, 0, PadStyle.Xbox, form.Font), $"{dpi} capture (pad)", outDir, problems);
-            Dialog(new CaptureForm("Settings and achievements", false, true, 0, PadStyle.Xbox, form.Font), $"{dpi} capture (shortcut)", outDir, problems);
+            Dialog(new CaptureForm("Settings", false, true, 0, PadStyle.Xbox, form.Font), $"{dpi} capture (shortcut)", outDir, problems);
             Dialog(new ConflictForm("Keypad 8 is already used by:\n• Player 2 · D-pad up\n• Volume up", true, form.Font), $"{dpi} conflict", outDir, problems);
             Dialog(new PickForm("Player 1 · SNES A (controller)", PadCatalog.Names.Select(n => (n, PadCatalog.Label(n, PadStyle.PlayStation))).ToList(), "A", form.Font), $"{dpi} pick", outDir, problems);
             form.Close();

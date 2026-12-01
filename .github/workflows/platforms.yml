@@ -1,0 +1,203 @@
+# Linux and macOS packages: interpreter-only builds, tested on the runners.
+#
+# Manual only. Nothing here publishes: a successful run's packages go to a
+# release through publish-platforms.yml, a separate manual step.
+#
+# The game runs from the player's own ROM in the interpreter, so these builds
+# hold no ROM-derived code and no runner ever sees a ROM. They use the game's
+# built-in launcher (ROM picker, settings, mods); the Windows Companion
+# launcher is Windows-only.
+#
+# GaiaLabs data (the Retranslation dialogue pack, world-map collision and
+# options data) is generated on the owner's machine for the Windows release.
+# Give `gaialabs_release` (the release tag, v<VERSION>) to take those three
+# platform-independent files from that release's Windows zip, checked against
+# its .sha256 and GitHub's asset digest. Without it the packages are built
+# without them, and publish-platforms.yml refuses to publish them.
+name: Linux and macOS
+
+on:
+  workflow_dispatch:
+    inputs:
+      gaialabs_release:
+        description: 'Release tag (v<VERSION>) whose Windows zip supplies the GaiaLabs data; empty = test build without it'
+        required: false
+        default: ''
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: platforms-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gaialabs:
+    if: inputs.gaialabs_release != ''
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      RELEASE_TAG: ${{ inputs.gaialabs_release }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Take the GaiaLabs data from the same version's Windows release
+        shell: bash
+        run: |
+          set -euo pipefail
+          version=$(tr -d '[:space:]' < VERSION)
+          [[ "$RELEASE_TAG" =~ ^v[0-9A-Za-z.+_-]+$ ]]
+          if [ "$RELEASE_TAG" != "v$version" ]; then
+            echo "::error::gaialabs_release $RELEASE_TAG does not match VERSION $version"; exit 1
+          fi
+          zip="babel-recomp-$version-windows-x86_64.zip"
+          mkdir -p release gaialabs
+          gh release download "$RELEASE_TAG" -D release -p "$zip" -p "$zip.sha256"
+          release_id=$(gh release view "$RELEASE_TAG" --json databaseId --jq .databaseId)
+          gh api "repos/$GH_REPO/releases/$release_id" > release/assets.json
+          python3 - "$version" <<'PY'
+          import hashlib, json, pathlib, sys, zipfile
+          version = sys.argv[1]
+          name = f"babel-recomp-{version}-windows-x86_64.zip"
+          archive = pathlib.Path("release") / name
+          digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+          expected = (pathlib.Path("release") / (name + ".sha256")).read_text(encoding="ascii").split()[0]
+          if digest != expected:
+              raise SystemExit(f"{name} does not match its .sha256")
+          asset = next(a for a in json.load(open("release/assets.json"))["assets"] if a["name"] == name)
+          if asset.get("digest") != f"sha256:{digest}":
+              raise SystemExit(f"{name} does not match GitHub's asset digest")
+          top = name.removesuffix(".zip")
+          with zipfile.ZipFile(archive) as z:
+              for filename in ("gaialabs-dialogue.tsv", "gaialabs-world-map.bin", "gaialabs-mods.bin"):
+                  data = z.read(f"{top}/i18n/{filename}")
+                  pathlib.Path("gaialabs", filename).write_bytes(data)
+                  print(filename, len(data), hashlib.sha256(data).hexdigest())
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gaialabs-data
+          path: gaialabs/
+          if-no-files-found: error
+          retention-days: 1
+
+  desktop:
+    needs: gaialabs
+    if: ${{ !cancelled() && (needs.gaialabs.result == 'success' || needs.gaialabs.result == 'skipped') }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: ubuntu-24.04,   tag: linux-x86_64 }
+          - { os: macos-15,       tag: macos-arm64,  arch: arm64 }
+          - { os: macos-15-intel, tag: macos-x86_64, arch: x86_64 }
+    runs-on: ${{ matrix.os }}
+    env:
+      # std::filesystem needs 10.15; 12.0 matches EarthBound Companion and
+      # every Mac that runs OpenGL 3.3 core well enough for this game.
+      MACOSX_DEPLOYMENT_TARGET: '12.0'
+    steps:
+      - uses: actions/checkout@v4
+      - id: version
+        shell: bash
+        run: echo "version=$(tr -d '[:space:]' < VERSION)" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build clang libx11-dev libxext-dev libxrandr-dev \
+            libxcursor-dev libxfixes-dev libxi-dev libxss-dev libxtst-dev libwayland-dev \
+            libxkbcommon-dev wayland-protocols libegl1-mesa-dev libgl1-mesa-dev \
+            libasound2-dev libpulse-dev libudev-dev libdbus-1-dev libcurl4-openssl-dev \
+            xvfb xauth libgl1-mesa-dri
+      - name: Dependencies (macOS)
+        if: runner.os == 'macOS'
+        run: brew install ninja || ninja --version
+      - name: Configure
+        shell: bash
+        run: |
+          # The pinned SDL3 is built from source and linked statically, never a
+          # runner's own copy; FreeType (launcher colour emoji only) is left
+          # out so players need no extra library for it.
+          args=(-S . -B build -G Ninja -DCMAKE_BUILD_TYPE=Release
+                -DSNESRECOMP_INTERPRETER_ONLY=ON
+                -DCMAKE_DISABLE_FIND_PACKAGE_SDL3=ON
+                -DCMAKE_DISABLE_FIND_PACKAGE_Freetype=ON)
+          if [ "$RUNNER_OS" = Linux ]; then
+            args+=(-DCMAKE_C_COMPILER=clang -DCMAKE_CXX_COMPILER=clang++
+                   "-DCMAKE_EXE_LINKER_FLAGS=-static-libstdc++ -static-libgcc")
+          else
+            args+=(-DCMAKE_OSX_ARCHITECTURES=${{ matrix.arch }}
+                   -DCMAKE_OSX_DEPLOYMENT_TARGET=$MACOSX_DEPLOYMENT_TARGET)
+          fi
+          cmake "${args[@]}"
+      - name: Build
+        run: cmake --build build --parallel
+      - name: Check what the executable needs from the player's system
+        shell: bash
+        run: |
+          set -euo pipefail
+          if [ "$RUNNER_OS" = Linux ]; then
+            ldd build/babel-recomp
+            if ldd build/babel-recomp | grep -q 'not found'; then exit 1; fi
+            if ldd build/babel-recomp | grep -Eq 'libSDL|libstdc\+\+|libfreetype'; then
+              echo "::error::SDL, libstdc++ and FreeType must not be shared dependencies"; exit 1
+            fi
+            echo "Newest glibc symbol: $(objdump -T build/babel-recomp | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1)"
+          else
+            otool -L build/babel-recomp
+            # Only the operating system's own libraries: no Homebrew paths.
+            if otool -L build/babel-recomp | tail -n +2 | awk '{print $1}' | grep -Ev '^/usr/lib/|^/System/Library/'; then
+              echo "::error::the executable links a library players do not have"; exit 1
+            fi
+            lipo -archs build/babel-recomp | grep -qx '${{ matrix.arch }}'
+            otool -l build/babel-recomp | grep -A4 LC_BUILD_VERSION
+            # Ad-hoc signature: required to run on Apple Silicon at all, and
+            # what Gatekeeper's "Open Anyway" approves. No Developer ID.
+            codesign --force --sign - build/babel-recomp
+            codesign --verify --strict --verbose=2 build/babel-recomp
+          fi
+      - uses: actions/download-artifact@v4
+        if: needs.gaialabs.result == 'success'
+        with:
+          name: gaialabs-data
+          path: gaialabs
+      - name: Package
+        shell: bash
+        run: |
+          extra=()
+          if [ -d gaialabs ]; then extra=(--gaialabs gaialabs); fi
+          python scripts/package_release.py build ${{ matrix.tag }} "${extra[@]}"
+      - name: Packaging tests
+        working-directory: scripts
+        run: python test_package_release.py
+      - name: Check the package (layout, --help, no-ROM start, launcher window)
+        shell: bash
+        run: |
+          set -euo pipefail
+          extra=()
+          if [ -d gaialabs ]; then extra=(--require-gaialabs); fi
+          if [ "$RUNNER_OS" = Linux ]; then
+            LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24' \
+              python scripts/check_platform_package.py dist/*.tar.gz --gui "${extra[@]}"
+          else
+            python scripts/check_platform_package.py dist/*.tar.gz "${extra[@]}"
+          fi
+      - name: Open the launcher window (macOS runner display; informational)
+        if: runner.os == 'macOS'
+        continue-on-error: true
+        run: python scripts/check_platform_package.py dist/*.tar.gz --gui
+      - uses: actions/upload-artifact@v4
+        with:
+          # Named exactly like the release asset; publish-platforms.yml
+          # downloads these names.
+          name: babel-recomp-${{ steps.version.outputs.version }}-${{ matrix.tag }}
+          path: |
+            dist/*.tar.gz
+            dist/*.tar.gz.sha256
+          if-no-files-found: error
+          retention-days: 30

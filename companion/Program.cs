@@ -17,6 +17,7 @@ internal static class Program
             AddSoundtrackButton(form, controller);
             AddCheatsModsButton(form, controller);
             AddCheatsModsButton(form, controller, language: true);
+            AddRetroAchievementsButton(form, controller);
             InputForm.AddLauncherButton(form, controller);
             UpdateFeature.Attach(form, controller);
             ReloadWhenReturning(form, controller);
@@ -112,6 +113,27 @@ internal static class Program
             }
             using var soundtrack = new SoundtrackForm(Path.GetDirectoryName(engine)!) { Icon = form.Icon };
             soundtrack.ShowDialog(form);
+        };
+        rail.Controls.Add(button);
+    }
+
+    /// <summary>RetroAchievements: sign in, the on/off switch and how it works (RetroAchievementsForm).</summary>
+    private static void AddRetroAchievementsButton(LauncherForm form, LauncherController controller)
+    {
+        var rail = Descendants(form).OfType<FlowLayoutPanel>().Single(panel => panel.Controls.OfType<Button>().Any(button => button.AccessibleName == "Play"));
+        var incumbent = rail.Controls.OfType<Button>().First();
+        var button = new Button { Text = "RetroAchievements", Name = "gaia.retroachievements", AccessibleName = "RetroAchievements",
+            Width = incumbent.Width, Height = incumbent.Height, Margin = incumbent.Margin, Font = incumbent.Font, FlatStyle = FlatStyle.Flat,
+            BackColor = rail.BackColor, ForeColor = ColorTranslator.FromHtml(controller.Definition.Theme.Muted), Cursor = Cursors.Hand, UseMnemonic = false };
+        button.FlatAppearance.BorderColor = rail.BackColor; button.FlatAppearance.MouseOverBackColor = ColorTranslator.FromHtml(controller.Definition.Theme.Surface);
+        button.Click += (_, _) => {
+            try {
+                if (controller.HasChanges) throw new InvalidOperationException("Apply or Revert your settings before opening RetroAchievements.");
+                var engine = controller.Snapshot.Values["engine.path"].GetString() ?? "";
+                if (!Path.IsPathFullyQualified(engine) || !File.Exists(engine)) throw new InvalidOperationException("Set the game program on the Game page, then Apply.");
+                if (NativeModSettings.IsEngineRunning(engine)) throw new InvalidOperationException("Close the game before changing RetroAchievements. The game's own settings (Esc) also have it.");
+                using var window = new RetroAchievementsForm(Path.GetDirectoryName(engine)!) { Icon = form.Icon }; window.ShowDialog(form);
+            } catch (Exception error) { MessageBox.Show(form, error.Message, "Could not open RetroAchievements", MessageBoxButtons.OK, MessageBoxIcon.Information); }
         };
         rail.Controls.Add(button);
     }

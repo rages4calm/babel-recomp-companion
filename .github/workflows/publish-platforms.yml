@@ -1,0 +1,111 @@
+# Attach the Linux and macOS packages of one successful "Linux and macOS" run
+# to an existing release. Manual only; it never creates, edits or publishes a
+# release, and it never uploads a Windows file: the Windows zip the launcher
+# updates to is made and uploaded on the owner's machine.
+#
+# Checks before anything is uploaded: the run succeeded, it was built from the
+# exact commit the release tag points to, all three packages are present with
+# matching .sha256 files and the GaiaLabs data, and an asset that is already
+# on the release is byte-identical (a re-run never replaces a different file).
+name: Publish Linux and macOS packages
+
+on:
+  workflow_dispatch:
+    inputs:
+      build_run:
+        description: 'Run ID of a successful "Linux and macOS" run built from the release tag'
+        required: true
+        type: string
+      release_tag:
+        description: 'Existing release tag (v<VERSION>)'
+        required: true
+        type: string
+
+permissions:
+  actions: read
+  contents: write
+
+concurrency:
+  group: publish-platforms-${{ inputs.release_tag }}
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      BUILD_RUN: ${{ inputs.build_run }}
+      RELEASE_TAG: ${{ inputs.release_tag }}
+    steps:
+      - name: Check the build run and the release
+        id: check
+        shell: bash
+        run: |
+          set -euo pipefail
+          [[ "$BUILD_RUN" =~ ^[0-9]+$ ]] || { echo "::error::build_run must be a run ID"; exit 1; }
+          [[ "$RELEASE_TAG" =~ ^v[0-9A-Za-z.+_-]+$ ]] || { echo "::error::release_tag must be v<VERSION>"; exit 1; }
+          gh run view "$BUILD_RUN" --json workflowName,status,conclusion,headSha > run.json
+          jq -e '.workflowName == "Linux and macOS"' run.json > /dev/null || { echo "::error::not a Linux and macOS run"; exit 1; }
+          jq -e '.status == "completed" and .conclusion == "success"' run.json > /dev/null || { echo "::error::run did not succeed"; exit 1; }
+          tag_sha=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)
+          run_sha=$(jq -r .headSha run.json)
+          if [ "$tag_sha" != "$run_sha" ]; then
+            echo "::error::run built $run_sha but $RELEASE_TAG is $tag_sha"; exit 1
+          fi
+          gh release view "$RELEASE_TAG" --json tagName > /dev/null
+          echo "sha=$tag_sha" >> "$GITHUB_OUTPUT"
+          echo "version=${RELEASE_TAG#v}" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ steps.check.outputs.sha }}
+      - name: Download and check the packages
+        shell: bash
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          set -euo pipefail
+          [ "$(tr -d '[:space:]' < VERSION)" = "$VERSION" ] || { echo "::error::VERSION file differs from the tag"; exit 1; }
+          for tag in linux-x86_64 macos-arm64 macos-x86_64; do
+            gh run download "$BUILD_RUN" -n "babel-recomp-$VERSION-$tag" -D packages
+          done
+          mapfile -t files < <(find packages -type f | sort)
+          expected=()
+          for tag in linux-x86_64 macos-arm64 macos-x86_64; do
+            expected+=("packages/babel-recomp-$VERSION-$tag.tar.gz" "packages/babel-recomp-$VERSION-$tag.tar.gz.sha256")
+          done
+          mapfile -t expected < <(printf '%s\n' "${expected[@]}" | sort)
+          if [ "${files[*]}" != "${expected[*]}" ]; then
+            echo "::error::unexpected package files: ${files[*]}"; exit 1
+          fi
+          for archive in packages/*.tar.gz; do
+            python3 scripts/check_platform_package.py "$archive" --layout-only --require-gaialabs
+          done
+      - name: Upload to the release
+        shell: bash
+        run: |
+          set -euo pipefail
+          python3 - packages/* <<'PY'
+          import hashlib, json, os, pathlib, subprocess, sys
+          repo, tag = os.environ["GH_REPO"], os.environ["RELEASE_TAG"]
+          # GitHub's own release API reports each asset's sha256 digest.
+          release_id = json.loads(subprocess.check_output(
+              ["gh", "release", "view", tag, "--json", "databaseId"]))["databaseId"]
+          def assets():
+              release = json.loads(subprocess.check_output(
+                  ["gh", "api", f"repos/{repo}/releases/{release_id}"]))
+              return {a["name"]: a for a in release["assets"]}
+          uploaded = assets()
+          for name in sorted(sys.argv[1:]):
+              path = pathlib.Path(name)
+              if "windows" in path.name:
+                  raise SystemExit(f"refusing to upload a Windows file: {path.name}")
+              digest = "sha256:" + hashlib.sha256(path.read_bytes()).hexdigest()
+              if path.name not in uploaded:
+                  subprocess.run(["gh", "release", "upload", tag, str(path)], check=True)
+                  uploaded = assets()
+              asset = uploaded[path.name]
+              if asset["size"] != path.stat().st_size or asset.get("digest") != digest:
+                  raise SystemExit(f"release already has a different {path.name}")
+              print(json.dumps(dict(name=path.name, size=asset["size"], digest=digest)))
+          PY

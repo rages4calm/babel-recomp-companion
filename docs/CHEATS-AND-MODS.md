@@ -22,7 +22,7 @@ in-game edit; Revert reloads the current file.
 | Quick item selection | Existing hotswap feature; its configured modifier is preserved. |
 | Hold dialogue | Existing hold-to-advance feature; its configured speed and fresh-press questions are preserved. |
 
-Cheats disable local achievement eligibility for the session. The Red Jewel
+Cheats turn [RetroAchievements](RETROACHIEVEMENTS.md) off for the rest of the session. The Red Jewel
 all-50 action stays in the in-game menu; the launcher does not modify saves to
 grant jewels. More specialized mods remain available through Babel tools.
 

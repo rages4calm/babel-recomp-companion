@@ -80,6 +80,9 @@ Este port se apoya en el trabajo de mucha gente. Gracias a todos.
   (ProbablyRohan) y [Vita](https://github.com/Rinnegatamante/zelda3)
   (Rinnegatamante), cuyas decisiones de compilación orientaron las versiones
   portátiles.
+- **[RetroAchievements](https://retroachievements.org)** y su biblioteca
+  **[rcheevos](https://github.com/RetroAchievements/rcheevos)** (MIT), y los
+  autores del [set de Illusion of Gaia](https://retroachievements.org/game/945).
 - **Quintet / Enix**, por el *Illusion of Gaia* original (1993). Todo el
   contenido del juego pertenece a sus propietarios.
 - Todos los que han probado versiones y enviado logs, capturas y vídeos.
@@ -119,7 +122,10 @@ Este port se apoya en el trabajo de mucha gente. Gracias a todos.
   apilado de Joyas Rojas/Hierbas/Cristales, marca del objeto equipado,
   mantener pulsado para avanzar el texto.
 - **Trucos:** vida infinita, DP, estadísticas, las 50 Joyas Rojas (desactivan
-  los logros).
+  RetroAchievements durante esa sesión).
+- **[RetroAchievements](docs/RETROACHIEVEMENTS.md):** el set oficial de Illusion
+  of Gaia en retroachievements.org, en modo Casual. Sustituye a los logros
+  locales anteriores.
 - **Apocalypse Gaia:** el jefe final recortado, restaurado (con tu parche).
 - **Randomizer:** juega semillas de Illusion of Gaia Randomizer (IoGR).
 
@@ -210,6 +216,34 @@ También puedes dejar la ROM en una carpeta `languages` junto al ejecutable
 (en consolas y Android es la única forma). Durante la partida, **Ctrl+L** cambia
 de idioma, y también la fila **IDIOMA** de los ajustes del juego (Esc). Las
 frases que la versión europea no tiene se quedan en inglés.
+
+### RetroAchievements
+
+El juego consigue los logros del set oficial de
+[Illusion of Gaia en RetroAchievements](https://retroachievements.org/game/945)
+mientras juegas. Sustituye a los logros locales de antes.
+
+1. En el lanzador de Windows, pulsa **RetroAchievements** en la columna
+   izquierda (el lanzador propio del juego lo tiene también en Settings).
+2. Inicia sesión con tu usuario y contraseña de retroachievements.org. ¿Sin
+   cuenta? Pulsa **Create an account**.
+3. Deja marcado **Use RetroAchievements** y juega. Cada logro aparece en pantalla.
+
+- **Solo modo Casual.** RetroAchievements no acepta Hardcore en ports de PC
+  como este, porque tienen estados guardados, rebobinado y trucos.
+- **Se desactiva durante la sesión**, y el juego dice por qué, con trucos
+  (incluidas las 50 Joyas Rojas y los premios por sala por encima de 1x), una
+  semilla del Randomizer, New Game+, Apocalypse Gaia y los textos en castellano,
+  francés o alemán de una ROM de Illusion of Time.
+- **Hace falta internet.** Si la conexión se corta un momento, el juego lo
+  sigue intentando mientras juegas; al salir espera hasta 3 segundos a los
+  logros pendientes.
+- **La contraseña nunca se guarda.** Se envía una vez por HTTPS a
+  retroachievements.org para obtener un token; solo se guardan tu usuario y ese
+  token, en `retroachievements.token` junto a `babel-recomp.exe`. **Sign out**
+  lo borra.
+- **Los logros locales anteriores se quitaron.** Sus archivos de progreso siguen
+  en `UserData/Achievements`, pero ya no se leen.
 
 ### Dónde va cada cosa
 

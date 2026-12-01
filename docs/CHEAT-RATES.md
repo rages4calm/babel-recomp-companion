@@ -56,7 +56,7 @@ still establish which frame boundaries real reward actors use and that the
 feature appears consistently during ordinary play. Missing a reward under an
 unqualified timing context is preferable to multiplying an unrelated change.
 
-## Restore safety and local achievements
+## Restore safety and RetroAchievements
 
 The callback runs through the framework's existing real-frame mod boundary;
 speculative run-ahead frames do not advance this observer. State generation
@@ -67,9 +67,10 @@ real observer state; extra load hooks must skip speculative restoration.
 `IogCheatsSessionTainted()` is sticky after any supported cheat is activated or
 enabled, including existing HP/DP/stat cheats, a reward rate above 1x and the
 successful all-jewels action. Turning a cheat off, loading or resetting does not
-restore that process session's eligibility. Future local achievement wiring must
-consult this flag. This does not claim that CompanionAchievements live tracking
-has already been connected; its storage/UI work remains separate.
+restore that process session's eligibility. `src/iog_ra.c` reads this flag after
+every real frame and turns [RetroAchievements](RETROACHIEVEMENTS.md) off for the
+rest of the session once it is set (the HP, DP and stats cheats and the all-jewels
+action also block it at once).
 
 ## Verification
 

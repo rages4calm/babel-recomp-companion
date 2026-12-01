@@ -36,14 +36,21 @@ The game plays its original SNES music. To use an MSU-1 orchestral pack,
 open the launcher's Soundtrack page and import the pack's ZIP or folder;
 that turns it on. "Use original audio" on the same page turns it off.
 
+ACHIEVEMENTS
+Click RetroAchievements in the launcher and sign in with your
+retroachievements.org account (Casual mode). Your password is never saved.
+Cheats, the Randomizer, New Game+, Apocalypse Gaia and the Spanish, French or
+German text turn it off for that session. See docs/RETROACHIEVEMENTS.md.
+The old built-in achievements were removed; their files are left unread.
+
 UPDATING
 Click Update in the launcher. It downloads the newest release, keeps your
-saves, settings, keybinds, soundtrack and achievements, and moves your
-shortcut to the new folder.
+saves, settings, keybinds, soundtrack and RetroAchievements sign-in, and
+moves your shortcut to the new folder.
 
 IN THE GAME
 - Esc (or Left Trigger + Right Stick click): settings
-  Achievements are in the settings.
+  RetroAchievements can be turned on or off there.
 - Start: the area map, wherever the area has one
 - Shift+F1 (or Left Trigger + R): save state
 - F1 (or Left Trigger + L): load state. It asks first.

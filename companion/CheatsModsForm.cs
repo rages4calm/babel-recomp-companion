@@ -35,7 +35,7 @@ internal sealed class CheatsModsForm : Form
         var heading = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2, Margin = Padding.Empty };
         heading.RowStyles.Add(new RowStyle(SizeType.Absolute, 42)); heading.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         heading.Controls.Add(Label("Cheats and Mods", 24, Accent, FontStyle.Bold), 0, 0);
-        heading.Controls.Add(Label("Cheats disable local achievement eligibility for the session. Open Convenience for hold-to-run and item controls.", 10, Muted), 0, 1);
+        heading.Controls.Add(Label("Cheats turn RetroAchievements off for the session. Open Convenience for hold-to-run and item controls.", 10, Muted), 0, 1);
         layout.Controls.Add(heading, 0, 0);
         var tabs = new TabControl {
             Dock = DockStyle.Fill, Font = new Font("Segoe UI", 11),

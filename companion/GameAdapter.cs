@@ -15,7 +15,6 @@ public sealed class GameAdapter : JsonGameAdapterBase
     private static readonly string EngineName = OperatingSystem.IsWindows() ? "babel-recomp.exe" : "babel-recomp";
     private static readonly string DefaultEngine = File.Exists(Path.Combine(AppContext.BaseDirectory, EngineName))
         ? Path.Combine(AppContext.BaseDirectory, EngineName) : Path.Combine(Project, "build", EngineName);
-    private const string AchievementEdition = "stock-companion";
     private const string PromptsId = "input.prompts", KeysId = "input.keys", PictureId = "video.picture", ScalingId = "video.scaling";
     // Display reads top to bottom as: where it shows, what it shows, how it is enlarged, then the rest.
     private static IEnumerable<OptionDefinition> OrderedDisplay()
@@ -49,10 +48,10 @@ public sealed class GameAdapter : JsonGameAdapterBase
                 "Which button names the game shows. Auto uses SNES letters and colours on an SNES-style pad (8BitDo, Switch Online) and Xbox letters otherwise. The same setting is in the in-game settings.",
                 Choices: new[] { new ChoiceItem("auto", "Auto"), new ChoiceItem("snes", "SNES (classic)"), new ChoiceItem("xbox", "Xbox") }),
             new OptionDefinition(KeysId, "Input", "Keyboard shortcuts", OptionKind.Choice, OptionValue.From("list"),
-                "Esc settings (achievements are there) · Enter (Start) area map · F1-F10 load state, Shift+F1-F10 save state · F11 all save states · F12 rewind · Tab fast forward · P pause · Alt+Enter fullscreen · PrtSc screenshot. These are the defaults. To change keys, controller buttons and shortcuts, use Controls in the left column.",
+                "Esc settings · Enter (Start) area map · F1-F10 load state, Shift+F1-F10 save state · F11 all save states · F12 rewind · Tab fast forward · P pause · Alt+Enter fullscreen · PrtSc screenshot. These are the defaults. To change keys, controller buttons and shortcuts, use Controls in the left column.",
                 Choices: new[] { new ChoiceItem("list", "Reference") })
         }).ToArray(),
-        HasAchievements: true,
+        HasAchievements: false,
         Branding: new("#101A23", "#1B2B37", "#D7B46A", "#F2EBDD", "#A7B5BD"));
 
     public GameAdapter(string? dataRoot = null) : base(Game,
@@ -105,23 +104,6 @@ public sealed class GameAdapter : JsonGameAdapterBase
         read.Values[PictureId] = OptionValue.From(display.WideView ? "wide" : read.Values["video.widescreen"].GetBoolean() ? "classic" : "original");
         read.Values[ScalingId] = OptionValue.From(display.Hd ? (display.Filter == "smooth" ? "smooth" : "sharp") : read.Values["video.filter"].GetBoolean() ? "soft" : "plain");
         return read;
-    }
-
-    public override AchievementSnapshot ReadAchievements(ProfileDescriptor profile)
-    {
-        var preferences = Stored(profile);
-        var executable = DefaultEngine;
-        if (preferences.Values.TryGetValue("engine.path", out var configured))
-        {
-            if (configured.ValueKind != JsonValueKind.String || configured.GetString() is not { } path ||
-                !Path.IsPathFullyQualified(path) || Path.GetFileName(path).Length == 0 || Directory.Exists(path))
-                throw new InvalidDataException("Set the game program on the Game page to view achievements.");
-            executable = path;
-        }
-        var catalog = Path.Combine(AppContext.BaseDirectory, "assets", "achievements", "catalog.json");
-        var progress = Path.Combine(Path.GetDirectoryName(executable)!, "UserData", "Achievements",
-            Definition.Id, AchievementEdition, "unseeded", "progress.json");
-        return AchievementJsonReader.Read(catalog, progress, Definition.Id, AchievementEdition);
     }
 
     public override IReadOnlyList<string> ValidateCustom(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values) =>

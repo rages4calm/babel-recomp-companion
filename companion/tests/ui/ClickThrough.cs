@@ -366,7 +366,7 @@ internal static class ClickThrough
         Controls(main);
         Soundtrack(main);
         CheatsMods(main);
-        Achievements(main);
+        RetroAchievements(main);
         Update(main);
         // Finish on Original 4:3 for the packaged-game check that follows (gap: Wide view off).
         Click(main, "Display"); Choose(main, "Picture", "Original 4:3"); Click(main, "Apply settings");
@@ -487,15 +487,22 @@ internal static class ClickThrough
         return items;
     }
 
-    private static void Achievements(AutomationElement main)
+    /// <summary>The local achievements page is gone; the RetroAchievements window opens from the rail.
+    /// Nothing is signed in and nothing is sent: the window is only read and closed.</summary>
+    private static void RetroAchievements(AutomationElement main)
     {
-        Click(main, "Achievements");
-        var texts = main.FindAll(TreeScope.Descendants, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)).Cast<AutomationElement>().Select(e => e.Current.Name).ToList();
-        var count = texts.FirstOrDefault(t => t.EndsWith(" earned") && t.Contains(" of "));
-        int rows = texts.Count(t => t is "Locked" or "Earned" || System.Text.RegularExpressions.Regex.IsMatch(t, @"^\d+ / \d+$"));
-        Check(count == "0 of 15 earned" && rows == 15, "Achievements page lists 15 entries", $"{count}; {rows} rows");
-        Click(main, "Refresh progress");
-        Check(TryFind(main, "0 of 15 earned") != null, "Refresh progress keeps the list");
+        Check(TryFind(main, "Achievements") == null, "no local Achievements page in the launcher");
+        ClickOpening(main, "RetroAchievements");
+        var w = WaitWindow(x => x.Current.Name == "Illusion of Gaia · RetroAchievements", "RetroAchievements window");
+        var text = AllText(w);
+        Note("RetroAchievements window text", text);
+        Check(text.Contains("Not signed in"), "starts signed out", text);
+        var use = Find(w, "Use RetroAchievements", ControlType.CheckBox);
+        Check(!use.Current.IsEnabled, "Use RetroAchievements waits for a sign-in");
+        Check(TryFind(w, "Create an account") != null && TryFind(w, "Sign in") != null, "Sign in and Create an account offered");
+        Check(TryFind(w, "RetroAchievements password") != null, "password field present");
+        Check(!File.Exists(Path.Combine(install, "retroachievements.token")), "no token written by opening the window");
+        Click(w, "Close"); WaitClosed(w);
     }
 
     private static void Update(AutomationElement main)

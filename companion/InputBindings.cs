@@ -184,7 +184,7 @@ public static class HotkeyCatalog
     private static List<HotkeyDefinition> BuildAll()
     {
         var list = new List<HotkeyDefinition> {
-            K("SettingsMenu", "Settings and achievements", "Menus", "Escape", pad: "L2+R3"),
+            K("SettingsMenu", "Settings", "Menus", "Escape", pad: "L2+R3"),
             K("Companion", "Companion screen", "Menus", "i", pad: "L2+L3"),
             K("SaveStateMenu", "All save states", "Menus", "F11", pad: "L2+Start"),
             K("Rewind", "Rewind", "Menus", "F12", pad: "L2+Back", help: "The controller can also rewind with Select + right stick press ([Controller] RewindGesture)."),

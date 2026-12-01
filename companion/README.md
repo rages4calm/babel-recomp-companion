@@ -53,9 +53,9 @@ the clean supported base image; optional patched-mode inputs belong in Babel.
 - Launcher-only paths and launch destination live under local application data
   `CompanionGames/illusion-of-gaia/original/original/unseeded`. Set
   `COMPANION_DATA_ROOT` for an isolated test profile. Saves, ROMs, keybinds, mods,
-  MSU-1 packs and achievements stay in their existing native locations.
+  MSU-1 packs and the RetroAchievements sign-in stay in their existing native locations.
 
-In-game shortcuts remain Babel's: **Esc / LT+R3** settings, **Start** area map, **I / LT+L3** achievements,
+In-game shortcuts remain Babel's: **Esc / LT+R3** settings, **Start** area map,
 **F11 / LT+Start** states, **Tab / LT+RT** fast forward. LT means the left trigger
 (ZL on Nintendo, L2 on PlayStation). Default SNES keys and full shortcuts remain
 documented in the upstream README. This batch does not reimplement full remapping,
@@ -66,15 +66,20 @@ sidebar opens the optional-music window: download in your browser, import a
 ZIP/folder, inspect verified installed packs, then select imported or original
 audio for the next game launch. It uses Babel's native mod selection.
 
-## Achievements
+## RetroAchievements
 
-The shared **Achievements** page reads the Gaia catalog bundled with the
-launcher. It reads progress from the selected executable's directory at
-`UserData/Achievements/illusion-of-gaia/stock-companion/unseeded/progress.json`.
-Select a different executable and Apply to browse that installation's progress.
-Missing progress shows locked entries. Malformed progress or a file from another
-game, edition or seed produces an error. Browsing and refreshing never write
-progress or award achievements. The game records progress locally by default.
+The local achievements page and its bundled catalog are gone; achievements come
+from [RetroAchievements](../docs/RETROACHIEVEMENTS.md), Casual mode only.
+**RetroAchievements** in the sidebar opens a window to sign in (`r=login2` on
+`https://retroachievements.org/dorequest.php`; the password is sent once and
+never stored or logged), turn **Use RetroAchievements** on or off, sign out, or
+create an account. It writes `retroachievements.token` (user line, token line, as
+the game reads it) beside the selected `babel-recomp.exe` and sets
+`[General] RetroAchievements = 1/0` in its `config.ini` in place, keeping every
+other line. Before the game has created its `config.ini` the switch is not
+written. The updater carries the token file like any other player file; packages
+never contain it. Old progress under `UserData/Achievements` is left on disk
+and no longer read.
 
 ## Optional music
 
@@ -123,7 +128,8 @@ loopback HTTP), `GAIA_UPDATE_SHORTCUT_DIRS`, `GAIA_UPDATE_LOG`,
 `./companion/build.ps1 -Test` builds the adapter and runs isolated synthetic
 settings tests. They cover native settings/alias precedence, unknown-key and
 binding preservation, stale writes, rollback, invalid configs, invalid ROMs,
-unqualified Resume rejection and read-only achievement browsing. An optional read-only owner-ROM check also verifies
+unqualified Resume rejection and the RetroAchievements sign-in, token file and
+config switch against a fake network. An optional read-only owner-ROM check also verifies
 header normalization and structured launch plans:
 
 ```powershell

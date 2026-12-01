@@ -1,7 +1,7 @@
 # Open work
 
 What is still to do, and what was not fixed or not tested, as of December 1,
-2026 (release `v0.3.5`; later sections are dated by the beta
+2026 (release `v0.3.5` plus the unreleased RetroAchievements switch; later sections are dated by the beta
 they describe, and a later entry supersedes an earlier one on the same
 point). Read `HANDOFF.md` for
 how things are built and where the evidence lives; this file is only the list.
@@ -13,6 +13,66 @@ played it.
 Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
+
+## December 1 (not released yet): Linux and macOS packages
+
+`.github/workflows/platforms.yml` (manual) builds interpreter-only
+linux-x86_64, macos-arm64 and macos-x86_64 tar.gz packages on GitHub runners
+and smoke-tests them (layout, --help, a ROM-less start, the launcher window
+under xvfb on Linux); `publish-platforms.yml` (manual) attaches a reviewed run
+to an existing release. The GaiaLabs data comes from that version's Windows
+zip. Not yet run: Gaia's own src/ has never been compiled on Linux or macOS
+(one macOS fix made ahead: `_DARWIN_C_SOURCE` in iog_map_preferences.c).
+Not played on either system by a person; macOS ships as a plain folder, not
+a .app (the host writes beside its program). Player guide: docs/PLATFORMS.md.
+
+## December 1 (not released yet): RetroAchievements replaces the local achievements
+
+Owner decision: the project's own achievement system is gone and the game uses
+the official RetroAchievements set (game 945, the USA ROM's MD5
+`a7c7a76b4d6f6df389bd631757b91b76`), the way EarthBound Companion does. Casual
+(softcore) only: RetroAchievements does not take Hardcore from this kind of client.
+
+- **Removed:** `src/companion_achievements/` (observer, audit, catalog, progress
+  writer, browser, toasts, chime), the in-game Achievements row and browser page,
+  the toast-above-status workaround, `IOG_ACHIEVEMENT_TEST_INPUT`, the launcher's
+  Achievements page and bundled catalog, `docs/ACHIEVEMENTS-INTEGRATION.md`.
+  Players' old progress files in `UserData/Achievements` are left on disk and not
+  read (said in `docs/RETROACHIEVEMENTS.md` and the launcher window).
+- **Built in:** the vendored rcheevos 12.5.0 client (`runner/src/achievements/`,
+  WinHTTP on Windows). Blocks, one plain line each, for the rest of the session
+  (`src/iog_ra.c`): cheats (including All 50 Red Jewels and room rewards above 1x),
+  a Randomizer seed, New Game+ ($0B54 low bits), Apocalypse Gaia and European
+  language ROM text. The GaiaLabs conflict table is **empty on purpose**: fill it
+  after reviewing the set's memory logic (`SNESRECOMP_RA_DUMP_SET=<file>` writes
+  the set after a sign-in). Hardcore placeholders (ID 101000001 and up) are a
+  note, not an unlock. On quit the game waits up to 3 s for unlocks on their way.
+  User-Agent `IllusionOfGaiaCompanion/<VERSION> (Windows)` plus the rcheevos clause.
+- **Launcher:** a RetroAchievements rail button opens a window to sign in
+  (`r=login2`, the password is never stored), turn it on or off
+  (`[General] RetroAchievements` in config.ini, edited in place), sign out and
+  create an account. The token file `retroachievements.token` stays out of
+  packages and is carried by the updater.
+- **Tested:** `scripts/test_iog_ra.py` (the block decisions, the empty conflict
+  table, the per-frame check), `scripts/test_ra_http_exit.py` (the exit wait
+  against a loopback server: an answered request is delivered, a held one is
+  abandoned after 3.0 s with no late callback), `scripts/test_iog_mods_runtime.py`
+  (cheats block at once), the launcher's fake-network sign-in tests (token file,
+  config.ini, refusals) and window test, `scripts/test_package_release.py` (no
+  catalog, rcheevos licence required, token refused). A hidden-desktop run of the
+  built game with RetroAchievements on and no token played 1,800 frames with RA
+  quietly off; the game's ROM hash matched game 945 (one anonymous `r=gameid`
+  lookup).
+- **Not tested:** a real sign-in, the set loading, any unlock, the offline toast,
+  the exit wait against the real server, and whether each achievement's memory
+  logic works in this native build (needs an account; nobody signed in from
+  here). The game's own launcher (`--launcher`) sign-in card and the in-game
+  RETROACHIEVEMENTS rows were not looked at. The launcher click-through
+  (`tests/ui --click`) was updated but not run. `docs/images/settings-menu.png`
+  still shows the old Achievements row.
+- **Not done:** reviewing the set against the GaiaLabs options (the conflict
+  table), and whether the Retranslation's dialogue changes affect any
+  achievement that reads text state.
 
 ## 0.3.5 (December 1): controller input in the background
 

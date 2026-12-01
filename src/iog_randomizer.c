@@ -31,6 +31,7 @@
 
 #include "iog_randomizer.h"
 #include "snes_ra.h"
+#include "iog_ra.h"
 
 bool IogRandomizerActive(void)
 {
@@ -86,7 +87,7 @@ static void Activate(void)
     free(rom);
     g_rom = cart->rom;
     interp_bridge_set_interpret_all(1);
-    SnesRa_SetBlocked("a randomizer seed is loaded");
+    SnesRa_SetBlocked(IOG_RA_RANDOMIZER);
     fprintf(stderr, "[randomizer] playing seed %s (%u KiB), interpreted\n", path,
             (unsigned)(size >> 10));
 }

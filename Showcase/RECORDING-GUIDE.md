@@ -9,14 +9,16 @@ input, no frame limit and no automatic recording.
 - Every **Play** makes a new private folder in `Sessions/` (the newest five are
   kept, older ones are deleted). The game files are hard links to `Runtime/`
   (a copy of your installed build, no player data), so a session costs almost
-  no disk. Your install, its saves, settings and achievements are never written.
+  no disk. Your install, its saves, settings and RetroAchievements sign-in are never
+  written or copied.
 - The checkpoint is copied into the session as state slot 1 and loaded at start
   (Autosave). **F1** returns to it (it asks first). **Play / reset** makes a fresh
   session from the same checkpoint.
 - Music: the session points at the MSU-1 pack you imported into the installed
   build (`msu1\companion-packs\…`); nothing is copied. The pack covers 22 songs;
   the others play the original SNES music, as in the game.
-- Achievements are recorded in the session's own folder: a throwaway profile.
+- Sessions are not signed in to RetroAchievements: no achievements are earned
+  while recording.
 - Checkpoints were made with the test harness from a **new game with no story
   flags**, warped to the spot: nothing from your own playthrough. A story flag is
   set only where the shot needs it (an arrival scene already seen, an option's
@@ -84,7 +86,7 @@ LT + L loads slot 1.
 
 | Scene | First take filename | What to capture | Caption | Settings |
 | --- | --- | --- | --- | --- |
-| 01 — Launcher / PC features | `01_Launcher_Take01.mp4` | Opens your installed Companion launcher. Move slowly through Display (Picture, Scaling), Input and the Controls window, Cheats and Mods, Soundtrack and Achievements; open the Update window to show it, then close it. 3-5 s per page. Do not press Apply, Play or Update. | The Companion Launcher: picture, scaling, controls, mods, soundtrack and updates in one place. | Your installed launcher as it is (not a private copy): leave every setting unchanged. |
+| 01 — Launcher / PC features | `01_Launcher_Take01.mp4` | Opens your installed Companion launcher. Move slowly through Display (Picture, Scaling), Input and the Controls window, Cheats and Mods, Soundtrack and RetroAchievements (do not sign in on camera); open the Update window to show it, then close it. 3-5 s per page. Do not press Apply, Play or Update. | The Companion Launcher: picture, scaling, controls, mods, soundtrack and updates in one place. | Your installed launcher as it is (not a private copy): leave every setting unchanged. |
 | 02 — Edward Castle rampart / wide view | `02_Edward_Castle_Wide_Take01.mp4` | Will stands on the castle rampart under the mountain sky. Wait 3 s for the room title to fade, then walk slowly left to the guard and back right to the wall, 20-30 s. No fighting here. | True widescreen drawn from the game's own scenery: Edward Castle, with the Japanese release's sky (GaiaLabs option). | Standard set: Wide view, HD scaling (smooth), HD Mode 7, MSU-1 music, status display at the edges, cheats off. GaiaLabs JP Edward Castle background on (default). Checkpoint: a new game with no story flags, warped here with a new game's stats; one flag: $3F (the gate guard has already seen the letter; otherwise the intrusion scene plays). |
 | 03 — Great Wall / wide view | `03_Great_Wall_Wide_Take01.mp4` | Will stands a few steps from the west end of the wall walk. Walk right past the gatehouse and along the rampart under the desert sky, 20-30 s; hold A (run) for a stretch. | The Great Wall stretching across the wide view, with the Japanese release's background (GaiaLabs option). | Standard set. GaiaLabs JP Great Wall background on (default). Checkpoint: a new game with no story flags, warped here with life 40 and STR/DEF 99 (with a new game's 8 life and no defence, enemies in the Diamond Mine and Mu ended a take within seconds). |
 | 04 — Sky Garden / wide view | `04_Sky_Garden_Wide_Take01.mp4` | Will stands at the right edge of the Sky Garden's central platform. Walk left along the edge and around the pools, 20-30 s. The skull enemies wander; avoid them or swing at one (X). | Sky Garden: a platform floating over open sky, filling the wide view. | Standard set. Checkpoint: a new game with no story flags, warped here with life 40 and STR/DEF 99 (with a new game's 8 life and no defence, enemies in the Diamond Mine and Mu ended a take within seconds); one flag: $6B (arrival narration seen). |
@@ -113,14 +115,13 @@ LT + L loads slot 1.
 | 27 — GaiaLabs / Freejia laborer returns | `27_GaiaLabs_Laborer_Returns_Take01.mp4` | Will stands beside the laborer whose secret he kept. Press Right once to face him, then X; advance his thanks with X until the Red Jewel is given, 20-30 s. | GaiaLabs option: keep the runaway laborer's secret and he later returns to thank you with a Red Jewel. | Standard set. GaiaLabs Freejia laborer return on (default). Story: the laborer was not given away. Checkpoint: a new game with no story flags, warped here with a new game's stats; flag $8D set (Watermia reached, the option's condition) and $5A clear (the laborer was not given away). |
 | 28 — GaiaLabs / purple Diamond Mine (JP) | `28_GaiaLabs_JP_Diamond_Mine_Take01.mp4` | Will is in the purple-crystal mine. Walk left past the lizard and along the cave, 20-30 s. | GaiaLabs option: the Japanese release's purple Diamond Mine. | Standard set + GaiaLabs JP purple Diamond Mine ON (off by default). Checkpoint: a new game with no story flags, warped here with life 40 and STR/DEF 99 (with a new game's 8 life and no defence, enemies in the Diamond Mine and Mu ended a take within seconds). |
 | 29 — GaiaLabs / JP Viper | `29_GaiaLabs_JP_Viper_Take01.mp4` | Freedan stands at the foot of a pillar in Viper's sky arena. Walk Up the pillar onto the floating floor; Viper swoops in. Fight with X, 40-60 s. | GaiaLabs option: Viper with the Japanese release's boss sprites. | Standard set + GaiaLabs JP Viper ON (off by default) + Refill HP cheat ON (the life bar refills). The chapter's story flags are set so the boss is there, with Freedan (or Shadow) and maximum life, strength and defence. |
-| 30 — Achievement / Behind the Hedge | `30_Achievement_Hedge_Take01.mp4` | Will stands below Freejia's hedges. Walk Up into the hedge while tapping X until the hidden man speaks; advance his lines with X. The achievement notice appears; keep recording 5 s. Then Esc > Achievements to show it unlocked, 30 s. | Achievements, saved on your PC: a secret unlocks with an in-game notice. | Standard set, no cheats, so achievements record. They go to this session's own folder: a throwaway profile, never your real progress. Checkpoint: a new game with no story flags, warped here with a new game's stats; one flag: $64 (Freejia arrival scene done); the secret's own flag $E1 is clear. |
 
 ## Editing notes
 
 Captions say only what each feature does. Order suggestion: launcher insert →
 vistas (02-09) → world map and flight (10-11) → Dark Space (18) → bosses (12-17,
 Dark Gaia last and brief) → map, save states, status display, picture comparison
-(20-25) → GaiaLabs options and achievement (26-30). Boss takes use the Refill HP
+(20-25) → GaiaLabs options (26-29). Boss takes use the Refill HP
 cheat, so the life bar never empties; do not present those as unassisted play.
 
 Nothing in this folder except `source/`, `scenes.json` and this guide belongs in

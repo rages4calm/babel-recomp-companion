@@ -19,8 +19,7 @@ enum {
     kIogPerfRows,       /*   world rows (planes + objects) */
     kIogPerfHud,        /*   status display composite */
     kIogPerfMode7,      /*   Mode 7 plane */
-    kIogPerfAudit,      /* after-frame hook: achievement audit */
-    kIogPerfToast,      /*   achievement UI */
+    kIogPerfRa,         /* after-frame hook: RetroAchievements blocks */
     kIogPerfMap,        /*   area map host */
     kIogPerfCompanion,  /*   companion */
     kIogPerfCount

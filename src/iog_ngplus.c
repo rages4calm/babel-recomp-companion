@@ -26,6 +26,7 @@
 #include "snes/snes.h"
 #include "snes_host_prompt.h"
 #include "iog_i18n.h"
+#include "iog_ra.h"
 
 enum {
     kSceneEpilogue = 0xE5, kSceneFileSelect = 0xFA, kSceneEnd = 0xF0,
@@ -68,7 +69,7 @@ static void MarkFinished(void)
 
 static void StartNewGamePlus(void)
 {
-    SnesRa_SetBlocked("New Game+ changes the save");
+    SnesRa_SetBlocked(IOG_RA_NGPLUS);
     uint8_t *r = Ram();
     Wr(0x0AAC, Rd(0x0AB2));
     memset(r + 0x0A00, 0, 0x60);     /* story flags */

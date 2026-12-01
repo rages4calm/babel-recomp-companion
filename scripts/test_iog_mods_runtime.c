@@ -80,7 +80,11 @@ int snes_mod_runtime_persist_feature_c(const char*pkg,const char*feature,int ena
     return 1;
 }
 void PresentFilter_Set(int value){(void)value;}
-void SnesRa_SetBlocked(const char*why){(void)why;}
+/* RetroAchievements: the reason the session was blocked with (src/iog_ra.c
+ * owns the reset; here it just clears the recorded reason). */
+static const char *ra_blocked;
+void SnesRa_SetBlocked(const char*why){ra_blocked=why;}
+void IogRaReset(void){ra_blocked=NULL;}
 static void tick(void){for(unsigned i=0;i<frame_count;i++)frame_callbacks[i]();}
 static void activate(const char*id)
 {for(unsigned i=0;i<plugin_count;i++)if(!strcmp(id,plugins[i].id)){plugins[i].fn();return;}CHECK(false);}
@@ -153,6 +157,7 @@ static void reward_suite(void)
 static void taint_suite(const char*which)
 {
     reset_fixture(1);CHECK(!IogCheatsSessionTainted());
+    ra_blocked=NULL;
     if(!strcmp(which,"taint-hp"))activate("iog.cheat.hp");
     else if(!strcmp(which,"taint-dp"))activate("iog.cheat.dp");
     else if(!strcmp(which,"taint-stats"))activate("iog.cheat.stats");
@@ -161,6 +166,11 @@ static void taint_suite(const char*which)
     else if(!strcmp(which,"taint-api"))IogCheatsMarkUsed();
     else CHECK(false);
     CHECK(IogCheatsSessionTainted());
+    /* The cheat plugins turn RetroAchievements off at once, with the one
+     * plain reason (the room multiplier and the API leave it to iog_ra's
+     * per-frame check, src/iog_ra.c). */
+    if(!strncmp(which,"taint-",6)&&strcmp(which,"taint-room")&&strcmp(which,"taint-toggle")&&strcmp(which,"taint-api"))
+        CHECK(ra_blocked&&!strcmp(ra_blocked,IOG_RA_CHEATS));
     IogRoomRewardMultiplierSet(1);for(int i=0;i<3;i++)IogCheatSet(i,0);
     CHECK(IogCheatsSessionTainted());IogCheatRatesInvalidate();CHECK(IogCheatsSessionTainted());
     reset_fixture(1);CHECK(IogCheatsSessionTainted());generation++;tick();CHECK(IogCheatsSessionTainted());

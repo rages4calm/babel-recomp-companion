@@ -59,6 +59,8 @@ void sha256_compute(const uint8_t*p,size_t n,uint8_t hash[32]){
  CHECK(p==rom&&n==sizeof(rom));identity_hashes++;fixture_real_sha256_compute(p,n,hash);
 }
 void interp_bridge_set_interpret_all(int enabled){interpreted=enabled;interpret_all_calls++;}
+static const char *ra_blocked;
+void SnesRa_SetBlocked(const char*why){ra_blocked=why;}
 int snes_mod_register_activation_plugin(const char*id,SNESModActivationCallback callback){
  CHECK(!strcmp(id,"iog.apocalypse"));ips_activation=callback;return 1;
 }
@@ -2145,16 +2147,18 @@ static void late_ips_identity(const char*base){
  fixture();IogWorldInitialize();CHECK(s.stock&&identity_hashes==1);publication();CHECK(s.active&&s.pending&&s.composed);
  CHECK(ips_activation!=NULL);ips_path=path;ips_activation();
  CHECK(rom[0]==1&&interpreted==1&&interpret_all_calls==1);
+ CHECK(ra_blocked&&!strcmp(ra_blocked,IOG_RA_APOCALYPSE)); /* RetroAchievements off with the patch */
  CHECK(!s.stock&&identity_hashes==2); /* causal: pre-plugin hash cannot survive */
  CHECK(!s.active&&!s.pending&&!s.composed&&!s.valid&&!s.complete&&!s.epoch_count);
  IogWorldCaptureAtCompose(&g_cpu,0x83c714);CHECK(!s.pending);
  /* First valid record followed by an out-of-bounds second record must fail
   * pass0 before ANY bytes change; it must not invalidate stock eligibility. */
  f=fopen(path,"wb");CHECK(f&&fwrite(invalid,1,sizeof(invalid),f)==sizeof(invalid));fclose(f);
- fixture();IogWorldInitialize();publication();ips_path=path;
+ fixture();IogWorldInitialize();publication();ips_path=path;ra_blocked=NULL;
  uint8_t*before=malloc(sizeof(rom));CHECK(before);memcpy(before,rom,sizeof(rom));ips_activation();
  CHECK(!memcmp(before,rom,sizeof(rom)));free(before);
  CHECK(s.stock&&s.active&&s.pending&&s.composed&&identity_hashes==1&&!interpret_all_calls);
+ CHECK(!ra_blocked); /* a refused patch leaves RetroAchievements alone */
  CHECK(remove(path)==0);
 }
 static void identity_and_source_packet(const char*path){

@@ -34,6 +34,7 @@
 #include "snes_ra.h"
 #include "iog_cheat_rates.h"
 #include "iog_randomizer.h"
+#include "iog_ra.h"
 
 static uint16_t Rd(uint32_t a) { return g_snes->ram[a] | g_snes->ram[a + 1] << 8; }
 static void Wr(uint32_t a, uint16_t v) { g_snes->ram[a] = (uint8_t)v; g_snes->ram[a + 1] = (uint8_t)(v >> 8); }
@@ -468,7 +469,7 @@ static void StatsFrame(void)
 }
 
 /* Cheats make a session unfair for RetroAchievements: not loaded then. */
-static const char kRaCheats[] = "cheats are on";
+static const char kRaCheats[] = IOG_RA_CHEATS;
 
 static void ActivateInfiniteHp(void)
 {
@@ -823,7 +824,7 @@ static void ResetHd(void)
     snes_mod_register_frame_callback(DpFrame);
     snes_mod_register_frame_callback(StatsFrame);
     snes_mod_register_frame_callback(RoomRewardFrame);
-    SnesRa_SetBlocked(NULL);   /* each launch decides again (plugins follow) */
+    IogRaReset();   /* RetroAchievements: each launch decides again (plugins follow) */
     PresentFilter_Set(kPresentFilter_Config);
 }
 

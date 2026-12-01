@@ -29,7 +29,7 @@ bool RtlSpeculativeFrame(void){return speculative;}
 int snes_mod_runtime_feature_enabled_c(const char*p,const char*f){C(!strcmp(p,"iog.enhancements")&&!strcmp(f,"map_controls"));return custom_enabled;}
 int IogInventoryPageShown(void){return 0;}
 /* A connected Xbox-layout pad under the default map: SNES B is its A. */
-static bool pad_present=true,snes_style;static bool achievements_open,achievements_fail;
+static bool pad_present=true,snes_style;
 /* The default [GamepadMap]: SNES B south, A east, Y west, X north. */
 int IogHostPadLabel(uint32_t bit,char label[8],uint32_t *color){
  if(!pad_present)return 0;
@@ -38,13 +38,6 @@ int IogHostPadLabel(uint32_t bit,char label[8],uint32_t *color){
   bit==SNES_PAD_SELECT?IOG_PAD_SELECT:bit==SNES_PAD_START?IOG_PAD_START:-1;
  return IogMapUiPadGlyph(position,snes_style,label,color);
 }
-void IogAchievementUiOpen(uint32_t held){(void)held;achievements_open=!achievements_fail;}
-void IogAchievementUiClose(void){achievements_open=false;}
-bool IogAchievementUiIsOpen(void){return achievements_open;}
-void IogAchievementUiNav(uint32_t buttons,uint32_t ticks){(void)buttons;(void)ticks;}
-void IogAchievementUiKey(int key){(void)key;}
-void IogAchievementUiPointer(int x,int y,int pressed){(void)x;(void)y;(void)pressed;}
-bool IogAchievementUiImage(const uint32_t **pixels,int *width,int *height){(void)pixels;(void)width;(void)height;return false;}
 int IogCompletionPercent(void){return 0;}
 const char *IogI18nLanguage(void){return "original";}
 int snes_frame_counter;
@@ -203,40 +196,11 @@ int main(void){
  /* Since 650c757 there is no paused page menu: the map's Back returns to
   * the game, and nothing is left on view. */
  const uint32_t *panel=NULL;int pw=0,ph=0;
- C(!opened&&!g_open&&!IogCompanionImage(&panel,&pw,&ph)&&kPageCount==4);
- /* The one paused page drawn in the menu's art is the notice shown when the
-  * achievement browser cannot open (asked for by the settings menu's row). */
- achievements_fail=true;IogCompanionRequestAchievements();
- human=0;C(IogCompanionInput(&human));
- C(IogCompanionOpen()&&g_page==kPageAchievements&&g_open&&!achievements_open&&!opened&&!capture_requests);
- /* The page fills the overlay at the largest whole scale: 2x of 512x448,
-  * 3x (768x672) of the 1.5x wide view's 1196x672, and never less than 1x. */
- frame_w=598;frame_h=336;C(IogCompanionImage(&panel,&pw,&ph)&&pw==768&&ph==672&&g_scale==3);
- frame_w=640;frame_h=360;C(IogCompanionImage(&panel,&pw,&ph)&&pw==768&&ph==672);
- frame_w=448;frame_h=336;C(IogCompanionImage(&panel,&pw,&ph)&&pw==768&&ph==672);
- frame_w=256;frame_h=224;C(IogCompanionImage(&panel,&pw,&ph)&&pw==512&&ph==448&&g_scale==2);
- /* Its one prompt names the pad's own button: Back is SNES B, the pad's A. */
- C(g_prompt_count==1&&!strcmp(g_prompts[0].glyph,"A")&&g_prompts[0].action==kActBack);
- /* SNES style prints the pad's own letter at the same position: B in yellow. */
- snes_style=true;C(IogCompanionImage(&panel,&pw,&ph)&&g_prompt_count==1);
- C(!strcmp(g_prompts[0].glyph,"B")&&g_prompts[0].color==IOG_MAP_UI_GLYPH_FILLED(0xf2c94c)&&g_prompts[0].action==kActBack);
- snes_style=false;
- /* Without a controller the same prompt names the keyboard key. */
- pad_present=false;IogMapHostNotePad(false);C(IogCompanionImage(&panel,&pw,&ph)&&!strcmp(g_prompts[0].glyph,"Esc")&&!g_prompts[0].color);
- pad_present=true;IogMapHostNotePad(true);C(IogCompanionImage(&panel,&pw,&ph)&&!strcmp(g_prompts[0].glyph,"A"));
- /* The prompt stays inside its box (x 8..249, rows 159..209). */
- C(g_prompts[0].x>=9&&g_prompts[0].x1<=249&&g_prompts[0].y>=159&&g_prompts[0].y+8<=210);
- /* A pointer press on the prompt acts at the panel's scale; Back returns to
-  * the settings menu the notice came from. */
- IogCompanionPointer(g_prompts[0].x*g_scale+4,g_prompts[0].y*g_scale+4,1);
- C(!g_open&&settings_opened==1);IogCompanionPointer(0,0,0);
- /* Either style, the same SNES button acts: B leaves to the settings menu. */
- IogCompanionRequestAchievements();C(IogCompanionOpen()&&g_open);
- IogCompanionNav(0,tick+=16);IogCompanionNav(SNES_PAD_B,tick+=16);C(!g_open&&settings_opened==2);
- /* Start, which opened the screen, returns to the game, not to the settings. */
- IogCompanionRequestAchievements();C(IogCompanionOpen()&&g_open);
- IogCompanionNav(0,tick+=16);IogCompanionNav(SNES_PAD_START,tick+=16);C(!g_open&&settings_opened==2);
- achievements_fail=false;IogCompanionNav(0,tick+=16);
+ C(!opened&&!g_open&&!IogCompanionImage(&panel,&pw,&ph)&&kPageCount==3);
+ /* The local achievement browser is gone (RetroAchievements replaced it):
+  * without Start's map request nothing opens paused and nothing is captured. */
+ C(!IogCompanionOpen()&&!g_open&&!opened&&!capture_requests&&!settings_opened);
+ C(!IogCompanionImage(&panel,&pw,&ph));
  /* Start opens the map; Start (the screen's own button) and the map's Back
   * both return to the game, and a held Start stays consumed. */
  human=0;IogCompanionInput(&human);
@@ -284,9 +248,9 @@ int main(void){
  C(kPageRowY>=159&&kPageRowY+(kLiveCount-1)*PageRowPitch()+8<=210&&PageRowPitch()>=9);
  IogCompanionPointer(2*40,2*(kPageRowY+4),1);C(g_live_page==kLiveItems);IogCompanionPointer(0,0,0);
  IogCompanionPointer(2*40,2*(kPageRowY+(kLiveCount-1)*PageRowPitch()+4),1);
- C(g_live_page==kPageSettings&&settings_opened==2);IogCompanionPointer(0,0,0);
+ C(g_live_page==kPageSettings&&settings_opened==0);IogCompanionPointer(0,0,0);
  IogCompanionPointer(2*40,2*(kPageRowY+(kLiveCount-1)*PageRowPitch()+4),1);
- C(settings_opened==3&&!g_open);IogCompanionPointer(0,0,0);
+ C(settings_opened==1&&!g_open);IogCompanionPointer(0,0,0);
  g_snes=NULL;human=0;IogCompanionInput(&human);
  IogMapHostShutdown();printf("%u map controller assertions passed; %u preference writes\n",checks,persisted);return 0;
 }

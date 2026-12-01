@@ -30,7 +30,7 @@ internal static class NativeSettings
         Int("audio.volume", "Audio", "Master volume (%)", "Sound", "Volume", 100, 0, 100,
             "Same mixer setting as in-game shortcuts. Use Soundtrack to download/import optional music or select original audio."),
         Bool("input.gamepad", "Input", "Enable gamepad", "GamepadMap", "EnableGamepad1", true,
-            "Xbox, PlayStation, Switch and 8BitDo pads all work. In game with a pad: Start area map, LT+R3 settings and achievements, LT+R save state, LT+L load state, LT+Start all save states, LT+RT fast forward. LT is the left trigger (ZL / L2)."),
+            "Xbox, PlayStation, Switch and 8BitDo pads all work. In game with a pad: Start area map, LT+R3 settings, LT+R save state, LT+L load state, LT+Start all save states, LT+RT fast forward. LT is the left trigger (ZL / L2)."),
         Int("input.deadzone", "Input", "Analog deadzone", "GamepadMap", "GamepadDeadzone", 3277, 0, 32767,
             "How far a stick must move before it counts, from 0 to 32767. The default is 3277 (10%). Raise it if the character drifts."),
     };
@@ -81,6 +81,23 @@ internal static class NativeSettings
         if (!document.Changed) { commitPaths(); return; }
         document.Commit();
         try { commitPaths(); } catch { document.Restore(); throw; }
+    }
+    /// <summary>[General] RetroAchievements (off when absent, as in the game).</summary>
+    internal static bool ReadRetroAchievements(string config)
+    {
+        var text = Document.Read(config).Get("General", "RetroAchievements");
+        return text != null && (text == "1" || text.Equals("true", StringComparison.OrdinalIgnoreCase));
+    }
+    /// <summary>Sets [General] RetroAchievements in place, keeping every other line.</summary>
+    internal static void WriteRetroAchievements(string config, bool on)
+    {
+        var document = Document.Read(config);
+        if (document.Original == null)
+            throw new InvalidOperationException("Start the game once so it creates its settings, then turn RetroAchievements on here.");
+        if (document.Get("General", "RetroAchievements") == (on ? "1" : "0")) return;
+        document.Set("General", "RetroAchievements", on ? "1" : "0");
+        document.AssertUnchanged();
+        document.Commit();
     }
     // Preserve comments, unknown fields and untouched key bindings.
     private sealed class Document

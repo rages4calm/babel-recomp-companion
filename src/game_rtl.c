@@ -48,7 +48,6 @@
 #include "iog_perf.h"
 #ifndef IOG_RECEIVED_REFERENCE
 #include "iog_walkable_world.h"
-#include "companion_achievements/audit.h"
 #endif
 
 #include <stdio.h>
@@ -112,7 +111,6 @@ static void GameInitialize(void)
     IogNativePollInitialize();
     IogNativeContinuationsInitialize();
     IogWorldInitialize();
-    IogAchievementAuditBind();
     IogI18nBindStock();
     IogWalkableWorldInitialize();
     g_world_observers_ready = false;
@@ -493,7 +491,6 @@ static void GameStateLoad(SaveLoadInfo *sli, uint32_t version)
 #endif
 #ifndef IOG_RECEIVED_REFERENCE
     IogWorldReset();
-    IogAchievementAuditInvalidate();
 #else
     IogReceivedObserverReset();
 #endif
@@ -561,7 +558,6 @@ static void GameHardwareReset(void)
     IogHoldAdvanceTimelineJump();
 #ifndef IOG_RECEIVED_REFERENCE
     IogWorldReset();
-    IogAchievementAuditInvalidate();
 #else
     IogReceivedObserverReset();
 #endif
@@ -589,7 +585,6 @@ void GameSessionReset(void)
     g_resume_pc = 0;
 #ifndef IOG_RECEIVED_REFERENCE
     IogWorldReset();
-    IogAchievementAuditInvalidate();
 #else
     IogReceivedObserverReset();
 #endif
@@ -626,7 +621,7 @@ static void IogPerfOpen(void)
     const char *path = getenv("IOG_PERF");
     if (!path || !*path || !(s_perf_file = fopen(path, "w"))) return;
     setvbuf(s_perf_file, NULL, _IOFBF, 1 << 20);
-    fprintf(s_perf_file, "frame,composes,lines_ms,irq_ms,capture_ms,end_ms,visual_ms,rows_ms,hud_ms,mode7_ms,audit_ms,toast_ms,map_ms,companion_ms\n");
+    fprintf(s_perf_file, "frame,composes,lines_ms,irq_ms,capture_ms,end_ms,visual_ms,rows_ms,hud_ms,mode7_ms,ra_ms,map_ms,companion_ms\n");
     atexit(IogPerfClose);
     g_iog_perf = 1;
 }

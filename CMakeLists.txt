@@ -34,7 +34,6 @@ endif()
 # Must precede the include: runner.cmake reads it to add the loader sources.
 option(IOG_RECEIVED_REFERENCE "Private interpreted GaiaLabs received-content reference host" OFF)
 option(IOG_RECEIVED_MAIN_CONTENT "Private GaiaLabs integration preview with qualified native content corrections" OFF)
-option(IOG_ACHIEVEMENT_TEST_INPUT "Developer test builds only: let --input-script/--load-state/--exit-at-frame runs record achievement progress" OFF)
 if(IOG_RECEIVED_MAIN_CONTENT AND NOT IOG_RECEIVED_REFERENCE)
     message(FATAL_ERROR "Received main content requires the isolated received profile")
 endif()
@@ -116,10 +115,7 @@ set(IOG_SOURCES
     src/iog_randomizer.c
     src/iog_settings.c
     src/iog_companion.c
-    src/companion_achievements/audit.c
-    src/companion_achievements/observer.c
-    src/companion_achievements/presentation.c
-    src/companion_achievements/toolkit/companion_achievement_presentation.c
+    src/iog_ra.c
     src/iog_text.c
     src/gen_stubs.c
 )
@@ -134,29 +130,11 @@ if(IOG_RECEIVED_REFERENCE)
     endif()
 endif()
 
-set_property(SOURCE src/companion_achievements/presentation.c APPEND PROPERTY INCLUDE_DIRECTORIES
-    "${CMAKE_CURRENT_SOURCE_DIR}/src/companion_achievements/toolkit")
 if(ANDROID)
     # Android: the game is the "main" library SDL's activity loads.
     add_library(IllusionOfGaiaUsaSNESRecomp SHARED ${IOG_SOURCES})
 else()
     add_executable(IllusionOfGaiaUsaSNESRecomp ${IOG_SOURCES})
-endif()
-
-if(NOT IOG_RECEIVED_REFERENCE AND (WIN32 OR APPLE OR CMAKE_SYSTEM_NAME STREQUAL "Linux"))
-    find_package(Threads REQUIRED)
-    target_sources(IllusionOfGaiaUsaSNESRecomp PRIVATE
-        src/companion_achievements/progress.cpp
-        src/companion_achievements/toolkit/companion_achievements.c)
-    target_compile_features(IllusionOfGaiaUsaSNESRecomp PRIVATE cxx_std_17)
-    set_property(SOURCE src/companion_achievements/audit.c APPEND PROPERTY COMPILE_DEFINITIONS IOG_ACHIEVEMENT_STORAGE=1)
-    if(IOG_ACHIEVEMENT_TEST_INPUT)
-        message(WARNING "IOG_ACHIEVEMENT_TEST_INPUT: automated input can record achievement progress; never package this build")
-        set_property(SOURCE src/companion_achievements/audit.c APPEND PROPERTY COMPILE_DEFINITIONS IOG_ACHIEVEMENT_TEST_INPUT=1)
-    endif()
-    set_property(SOURCE src/companion_achievements/progress.cpp APPEND PROPERTY INCLUDE_DIRECTORIES
-        "${CMAKE_CURRENT_SOURCE_DIR}/src/companion_achievements/toolkit")
-    target_link_libraries(IllusionOfGaiaUsaSNESRecomp PRIVATE Threads::Threads)
 endif()
 
 # ROM identity. rom_identity.txt is the one place the digests live: the build
@@ -298,9 +276,9 @@ snesrecomp_target_sdl(IllusionOfGaiaUsaSNESRecomp)
 # report. src/main.c is the shim that names this title and supplies its
 # hooks; the host is the framework's and improves on a submodule pull.
 # Add TIER2 once this port reads the interpreter-gap manifest after each run.
-# This edition uses independent offline CompanionAchievements. Retain upstream
-# sources/notices, but compile no RetroAchievements client or network backend.
-set(SNESRECOMP_DISABLE_RETROACHIEVEMENTS ON)
+# RetroAchievements (rcheevos rc_client, Casual/softcore only) is built in:
+# WinHTTP on Windows, libcurl elsewhere. src/iog_ra.c holds this game's
+# blocks. -DSNESRECOMP_DISABLE_RETROACHIEVEMENTS=ON builds without it.
 snesrecomp_target_desktop_host(IllusionOfGaiaUsaSNESRecomp)
 set_property(SOURCE "${SNESRECOMP_ROOT}/runner/src/desktop/mmx_config.c"
     APPEND PROPERTY COMPILE_DEFINITIONS SNESRECOMP_NO_DEFAULT_PAD_TURBO=1)

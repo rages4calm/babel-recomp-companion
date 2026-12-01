@@ -27,6 +27,7 @@
 static rc_client_t *s_client;
 static int s_enabled;
 static char s_app_name[64] = "snesrecomp", s_app_version[32] = "0";
+static char s_client_name[64];      /* SnesRa_SetClientName: wins over app_name */
 static char s_blocked[128];
 static char s_hash[33];
 static int s_have_game_request;      /* a hash is waiting for login */
@@ -108,10 +109,27 @@ static uint32_t RC_CCONV read_memory(uint32_t address, uint8_t *buffer, uint32_t
 typedef struct {
   rc_client_server_callback_t callback;
   void *callback_data;
+  int dump;   /* the set's definitions: written for SNESRECOMP_RA_DUMP_SET */
 } RaPending;
+
+/* Developer review only: SNESRECOMP_RA_DUMP_SET=<file> writes the loaded
+ * set's achievement definitions (the server's answer, which holds no
+ * credentials) to that file. Off unless set. */
+static const char *dump_set_path(void) {
+  const char *v = getenv("SNESRECOMP_RA_DUMP_SET");
+  return v && v[0] ? v : NULL;
+}
 
 static void http_done(int status, const char *body, size_t len, void *ud) {
   RaPending *p = (RaPending *)ud;
+  if (p->dump && status == 200 && body && len) {
+    FILE *f = fopen(dump_set_path(), "wb");
+    if (f) {
+      fwrite(body, 1, len, f);
+      fclose(f);
+      fprintf(stderr, "[ra] set definitions written (%u bytes)\n", (unsigned)len);
+    }
+  }
   rc_api_server_response_t resp;
   memset(&resp, 0, sizeof(resp));
   resp.body = body;
@@ -129,6 +147,8 @@ static void RC_CCONV server_call(const rc_api_request_t *req, rc_client_server_c
   if (!p) return;
   p->callback = cb;
   p->callback_data = cb_data;
+  p->dump = dump_set_path() && req->post_data &&
+            (strstr(req->post_data, "r=achievementsets") || strstr(req->post_data, "r=patch"));
   RaHttp_Request(req->url, req->post_data && req->post_data[0] ? req->post_data : NULL,
                  req->content_type, http_done, p);
 }
@@ -144,6 +164,12 @@ static void RC_CCONV event_handler(const rc_client_event_t *ev, rc_client_t *cli
   char msg[192];
   switch (ev->type) {
   case RC_CLIENT_EVENT_ACHIEVEMENT_TRIGGERED:
+    /* The service adds a placeholder (ID 101000001 and up) for clients it
+     * has not approved for Hardcore: a note for the player, not an unlock. */
+    if (ev->achievement && ev->achievement->id >= 101000001u) {
+      snes_osd_push("RetroAchievements: Casual mode (this port cannot earn Hardcore)", 5000);
+      break;
+    }
     if (ev->achievement) {
       snprintf(msg, sizeof(msg), "Achievement unlocked: %s (%u)", ev->achievement->title,
                ev->achievement->points);
@@ -180,6 +206,13 @@ static void RC_CCONV load_game_done(int result, const char *error, rc_client_t *
     snprintf(line, sizeof(line), "Not available: %s", error ? error : "unknown game");
     set_game(line);
     fprintf(stderr, "[ra] load game failed (%d): %s\n", result, error ? error : "");
+    return;
+  }
+  if (s_blocked[0]) {
+    /* Blocked while the set was on its way: SnesRa_Frame unloads it before
+     * it evaluates a single frame. */
+    s_game_loaded = 1;
+    set_game(s_blocked);
     return;
   }
   const rc_client_game_t *game = rc_client_get_game_info(client);
@@ -310,9 +343,28 @@ void SnesRa_Init(const char *app_name, const char *app_version) {
     set_status("Unavailable", NULL);
     return;
   }
-  char ua[256], clause[128];
+  /* "<Client>/<version> (<OS>) <rcheevos clause>": no account or machine
+   * details. The name is a product token (letters, digits, . _ -). */
+  char ua[256], clause[128], name[64];
+  size_t n = 0;
+  for (const char *c = s_client_name[0] ? s_client_name : s_app_name; *c && n + 1 < sizeof(name); c++)
+    if ((*c >= 'A' && *c <= 'Z') || (*c >= 'a' && *c <= 'z') || (*c >= '0' && *c <= '9') ||
+        *c == '.' || *c == '_' || *c == '-')
+      name[n++] = *c;
+  name[n] = 0;
   rc_client_get_user_agent_clause(s_client, clause, sizeof(clause));
-  snprintf(ua, sizeof(ua), "%s/%s %s", s_app_name, s_app_version, clause);
+#if defined(_WIN32)
+  const char *os = "Windows";
+#elif defined(__ANDROID__)
+  const char *os = "Android";
+#elif defined(__APPLE__)
+  const char *os = "macOS";
+#elif defined(__SWITCH__)
+  const char *os = "Switch";
+#else
+  const char *os = "Linux";
+#endif
+  snprintf(ua, sizeof(ua), "%s/%s (%s) %s", name[0] ? name : "snesrecomp", s_app_version, os, clause);
   if (!RaHttp_Init(ua)) {
     rc_client_destroy(s_client);
     s_client = NULL;
@@ -342,11 +394,33 @@ void SnesRa_Shutdown(void) {
   s_game_loaded = 0;
 }
 
+void SnesRa_Quit(int max_wait_ms) {
+  if (!s_client) return;
+  /* Unlocks submitted just before quitting are still on their way: give
+   * them a moment, never a network timeout. Offline they fail at once and
+   * rc_client keeps nothing past the process; the server's own record of
+   * what was sent is what counts. */
+  if (RaHttp_Pending() > 0)
+    fprintf(stderr, "[ra] exit: sending %d queued request(s)\n", RaHttp_Pending());
+  RaHttp_ShutdownWithin(max_wait_ms);
+  rc_client_destroy(s_client);
+  s_client = NULL;
+  s_game_loaded = 0;
+}
+
+void SnesRa_SetClientName(const char *name) {
+  snprintf(s_client_name, sizeof(s_client_name), "%s", name ? name : "");
+}
+
 void SnesRa_Frame(void) {
   if (!s_client) return;
   /* A reset or a save-state load moved the game somewhere new: start every
    * achievement's tracking over, so nothing triggers off the jump itself.
    * Run-ahead rollbacks keep the generation and do not reach here. */
+  if (s_blocked[0] && s_game_loaded) {
+    rc_client_unload_game(s_client);
+    s_game_loaded = 0;
+  }
   const uint64_t gen = RtlStateGeneration();
   if (gen != s_generation) {
     s_generation = gen;

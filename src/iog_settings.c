@@ -301,7 +301,7 @@ static const char *const kEs[][2] = {
     {"MAP RADAR TOGGLE", "MAPA: RADAR"}, {"MAP BACK", "MAPA: VOLVER"},
     {"BUTTON PROMPTS", "BOTONES EN PANTALLA"}, {"AUTO", "AUTO"}, {"SNES", "SNES"}, {"XBOX", "XBOX"},
     {"HP REFILL", "RECARGAR VIDA"}, {"MINIMUM DP", "DP MÍNIMO"}, {"MINIMUM STATS", "ESTADÍSTICAS MÍNIMAS"},
-    {"CHEATS (ACHIEVEMENTS OFF)", "TRUCOS (SIN LOGROS)"}, {"INFINITE HP", "VIDA INFINITA"},
+    {"CHEATS (NO RETROACHIEVEMENTS)", "TRUCOS (SIN RETROACHIEVEMENTS)"}, {"INFINITE HP", "VIDA INFINITA"},
     {"DP 99", "DP 99"}, {"STATS BOOST", "MEJORA DE ESTADÍSTICAS"}, {"ALL 50 RED JEWELS", "LAS 50 JOYAS ROJAS"}, {"GAME COMPLETED", "JUEGO COMPLETADO"},
     {"ROOM-CLEAR REWARDS", "PREMIOS POR SALA"}, {"ORIGINAL (1X)", "ORIGINAL (1X)"},
     {"STATUS DISPLAY", "MARCADOR"}, {"CENTERED", "CENTRADO"}, {"SCREEN EDGES", "BORDES DE PANTALLA"},
@@ -321,13 +321,14 @@ static const char *Translate(const char *en)
 }
 
 #include "iog_inventory.h"
+#include "iog_ra.h"
 void SnesRa_SetBlocked(const char *why);
 static void ActJewels(void *ud)
 {
     (void)ud;
     if (IogInventoryAllRedJewels() >= 0) {
         IogCheatsMarkUsed();
-        SnesRa_SetBlocked("cheats are on");
+        SnesRa_SetBlocked(IOG_RA_CHEATS);
     }
 }
 
@@ -338,16 +339,6 @@ static void CompletionText(void *ud, int v, char *out, size_t cap)
     const int pct = IogCompletionPercent();
     if (pct < 0) snprintf(out, cap, "-");
     else snprintf(out, cap, "%d%%", pct);
-}
-
-/* Achievements: the browser opens once this menu has closed, and its Back
- * returns here. */
-#include "iog_companion.h"
-static void ActAchievements(void *ud)
-{
-    (void)ud;
-    snes_settings_menu_close();
-    IogCompanionRequestAchievements();
 }
 
 void IogSettingsInstall(void)
@@ -372,11 +363,6 @@ void IogSettingsInstall(void)
     it.value_text = CompletionText;
     snes_settings_menu_add(&it);
 
-    memset(&it, 0, sizeof(it));
-    it.kind = kSnesSetting_Action;
-    it.label = "ACHIEVEMENTS";
-    it.action = ActAchievements;
-    snes_settings_menu_add(&it);
 
     memset(&it, 0, sizeof(it));
     it.kind = kSnesSetting_Choice;
@@ -492,7 +478,7 @@ void IogSettingsInstall(void)
     static const char *const kCheatLabels[] = {"HP REFILL", "MINIMUM DP", "MINIMUM STATS"};
     memset(&it, 0, sizeof(it));
     it.kind = kSnesSetting_Header;
-    it.label = "CHEATS (ACHIEVEMENTS OFF)";
+    it.label = "CHEATS (NO RETROACHIEVEMENTS)";
     snes_settings_menu_add(&it);
     for (int i = 0; i < 3; i++) {
         memset(&it, 0, sizeof(it));

@@ -27,6 +27,14 @@
  * User-Agent the service requires. Logs in with the stored token, if any. */
 void SnesRa_Init(const char *app_name, const char *app_version);
 void SnesRa_Shutdown(void);
+/* At process exit: waits up to max_wait_ms for queued requests (unlocks
+ * earned just before quitting) to reach the server, then shuts down. Never
+ * waits for a network timeout. */
+void SnesRa_Quit(int max_wait_ms);
+/* The User-Agent's product name, e.g. "MyGameCompanion" (a title calls it
+ * before SnesRa_Init; otherwise app_name is used). The agent is
+ * "<name>/<app_version> (<OS>) <rcheevos clause>". */
+void SnesRa_SetClientName(const char *name);
 
 /* Enabled = the player wants achievements (config). Off: no client, no
  * network traffic at all. */
@@ -39,7 +47,13 @@ void SnesRa_LoadGameFromFile(const char *rom_path);
 
 /* A game that knows its session is not a fair one (cheats, a randomizer...)
  * says so before the first frame: achievements are then not loaded, and the
- * reason is shown instead. NULL clears it. */
+ * reason is shown instead. Said mid-session, the loaded set is unloaded for
+ * the rest of the session. NULL clears it (a cleared block does not reload).
+ *
+ * Achievement triggers with ID 101000001 or higher are the service's
+ * "Hardcore not available for this client" placeholders: shown as a note,
+ * never as an unlock. SNESRECOMP_RA_DUMP_SET=<file> (developers) writes the
+ * loaded set's definitions to that file. */
 void SnesRa_SetBlocked(const char *reason);
 
 /* Once per REAL emulated frame (not run-ahead's speculative ones). Notices

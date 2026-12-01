@@ -1,8 +1,10 @@
 # Mods
 
 > This document describes inherited Babel features. In Companion, optional music
-> can also be managed through Soundtrack in the new launcher. Local CompanionAchievements is being
-> integrated separately. See [current status](README.md) and [music setup](docs/MSU1.md).
+> can also be managed through Soundtrack in the new launcher. Achievements come from
+> [RetroAchievements](docs/RETROACHIEVEMENTS.md) (Casual mode): cheats, a Randomizer seed, New Game+,
+> Apocalypse Gaia and the European language text turn it off for that session.
+> See [current status](README.md) and [music setup](docs/MSU1.md).
 
 Every mod here is off by default and is switched on from the launcher's
 **Mods** page. Nothing taken from a ROM ships with this project: languages,
@@ -255,7 +257,7 @@ With **New Game Plus** on:
 (The state is the same as the GaiaLabs NewGamePlus patch; the game's own
 menus are left stock.)
 
-**Completion** shows in the achievement browser and in the in-game settings. It is worth 100 points:
+**Completion** shows in the in-game settings. It is worth 100 points:
 
 | Part | Points |
 |---|---|
@@ -319,14 +321,14 @@ Changes apply at once unless the menu says "applies on the next launch",
 and are saved: config.ini for the host's, the mod selection for the game's,
 so the launcher shows the same choices.
 
-## Map, achievements and save states
+## Map and save states
 
 There is no separate Companion menu. Each thing has its own way in:
 
 | What | How |
 |---|---|
 | Area map | **Start**, wherever the area has a map. Its Back button returns to the game. Where there is no map, Start pauses as it always did. |
-| Achievements | The **Achievements** row of the in-game settings, or **I** / **ZL+L3**. Back returns to where you came from. |
+| RetroAchievements | The **RetroAchievements** section of the in-game settings (on or off, sign-in and progress), or the launcher's **RetroAchievements** window. |
 | Save state | **Shift+F1–F10**, or **ZL+R** for slot 1. Saving over a state asks first. |
 | Load state | **F1–F10**, or **ZL+L** for slot 1. Loading asks first. |
 | All save states | **F11**, or **ZL+Start**: the browser with thumbnails. |

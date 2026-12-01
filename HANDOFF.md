@@ -2,6 +2,8 @@
 
 > **November 26, 2026:** the private scratch under `.local` was cut from 141 GB to 5 GB at the owner's request. Most `.local/batch-001/...` evidence paths named below no longer exist. `OPEN-WORK.md` ("Scratch cleanup") lists what was kept and why. The same day the repository dropped the Codex process files: the per-batch logs (`docs/NATIVE-*`, `docs/FRAMEWORK-*`, `docs/VISUAL-FULLGAME-*` and a few others), the cleanup scripts and `.cmd` files, and `contributions/`. They remain in the git history; links to them below no longer resolve.
 
+> **December 1, 2026:** the local achievement system (`src/companion_achievements/`, its browser, launcher page and `docs/ACHIEVEMENTS-INTEGRATION.md`) was removed; achievements are now RetroAchievements, Casual only ([guide](docs/RETROACHIEVEMENTS.md), vendor deltas under "Local deltas to the vendored runner for RetroAchievements" below). Older sections that describe the local system, its audit and `IOG_ACHIEVEMENT_TEST_INPUT` are history.
+
 Updated November 25, 2026. Development version `0.1.0-dev.1`.
 Read this first; the completed source audit is [here](docs/BASELINE-AUDIT.md).
 
@@ -389,6 +391,34 @@ Local deltas to the vendored runner from the owner's first playtest
 - `desktop/host_main.c`: `snesrecomp_host_seat_gamepad_id(seat)` returns the
   SDL joystick id seated as that player (-1: none, raw joystick); the game's
   controller rumble (`src/iog_rumble.c`) addresses player 1's pad with it.
+
+Local deltas to the vendored runner for RetroAchievements (December 1; carry
+them across any SNESRecomp update). The game now builds the framework's
+rcheevos client instead of the Gaia-local opt-out, and the local achievement
+system is gone (`docs/RETROACHIEVEMENTS.md`, OPEN-WORK "RetroAchievements
+replaces the local achievements"):
+
+- Removed Gaia-local deltas that kept RA compiled out: the top-level
+  `set(SNESRECOMP_DISABLE_RETROACHIEVEMENTS ON)`; in `desktop/host_main.c` the
+  forced `g_config.retroachievements = false` after the config is read and the
+  `gi->achievements = NULL` after `configure_launcher`. The launcher card's
+  assignment is now guarded by `RECOMP_LAUNCHER && !SNESRECOMP_DISABLE_RETROACHIEVEMENTS`,
+  so an opt-out build (`-DSNESRECOMP_DISABLE_RETROACHIEVEMENTS=ON`, which links
+  `snes_ra_disabled.c`) still builds.
+- `achievements/snes_ra.c`: triggers with ID 101000001 or higher (the service's
+  Hardcore placeholder) are an OSD note, not an unlock; the User-Agent is
+  `<name>/<version> (<OS>) <rcheevos clause>` with the name set by
+  `SnesRa_SetClientName` (Gaia: `IllusionOfGaiaCompanion`, from `src/iog_ra.c`)
+  and filtered to a product token; `SnesRa_Quit(ms)` waits for queued requests
+  at exit; a set that finishes loading after `SnesRa_SetBlocked` is unloaded by
+  `SnesRa_Frame` before it evaluates a frame; `SNESRECOMP_RA_DUMP_SET=<file>`
+  (developers, off unless set) writes the `r=achievementsets`/`r=patch` answer.
+- `achievements/ra_http.c/.h`: `RaHttp_Pending` and `RaHttp_ShutdownWithin(ms)`
+  (monotonic-clock wait; a request still running is abandoned with its
+  completion suppressed under `s_cb_mu`, the worker detached, never joined).
+  `desktop/host_main.c` calls `SnesRa_Quit(3000)` at exit instead of
+  `SnesRa_Shutdown()`. `snes_ra_disabled.c` gained the two stubs and new status
+  text.
 
 The game side of the same fixes: `GameSnapshotPreflight`, `GameStateLoaded`
 and `GameHardwareReset` in `src/game_rtl.c` keep the live battery save across
@@ -2231,13 +2261,12 @@ No release was created.
   INI/bindings, rejects stale writes and avoids creating partial first-run configs.
   Mode7Enabled and Off/On/Adaptive VSync reflect the updated engine. Full remapping
   and mod management remain available through Babel tools.
-- RetroAchievements service/account support is compiled out, including its
-  rcheevos/HTTP backend. Original sources and attribution remain. Official policy,
-  the standalone/client distinction and verification are [documented](docs/RETROACHIEVEMENTS.md).
-- CompanionAchievements 0.3.0 core/presentation and a guarded observation adapter
-  are present, **not yet connected to live unlock/storage/UI/audio**. Follow the
-  [integration worklist](docs/ACHIEVEMENTS-INTEGRATION.md); never infer unlocks
-  from a loaded save or copy the RA set.
+- RetroAchievements (December 1, owner decision) replaced the local
+  CompanionAchievements system, which was removed with its catalog, browser and
+  launcher page. The framework's rcheevos 12.5.0 client is built in, Casual only;
+  Gaia's blocks and the (empty until reviewed) GaiaLabs conflict table are in
+  `src/iog_ra.c`; the launcher signs in from its RetroAchievements window.
+  [Player guide](docs/RETROACHIEVEMENTS.md); vendor deltas are listed above.
 - Dedicated launcher **Cheats and Mods** shares native settings with the in-game
   menu. Source-guarded room-clear rewards support 1x–8x; no movement multipliers.
   Cheat eligibility is sticky for the process session, ready for future live
@@ -2366,8 +2395,9 @@ is authorized or published. Tag builds no longer publish automatically.
    failed receipts and require raw-bound event-time SPC cycles plus matching
    APU state/PCM/queue in `--apu-clock cycles` mode. Batch 003 v2/v3 remain failed;
    v4 corrects extended absolute scheduling markers and boundary flushing.
-3. Wire durable local achievements with verified event hooks and explicit restore/
-   rewind/profile generations, then shared browser/toasts/chime and launcher view.
+3. RetroAchievements: sign in with a real account (the owner's), dump the set
+   with `SNESRECOMP_RA_DUMP_SET`, review its memory logic against the native
+   build and the GaiaLabs options, and fill the conflict table in `src/iog_ra.c`.
 4. Build scenery map, story-flag journal and spoiler-controlled jewel assistance
    from actual game state; preserve Gaia's form-dependent puzzle requirements.
 5. Add music transitions/one-shot/save-state coverage and physical device checks;

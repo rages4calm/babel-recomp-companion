@@ -24,6 +24,13 @@ typedef void (*RaHttpDone)(int status, const char *body, size_t len, void *userd
 int RaHttp_Init(const char *user_agent);
 /* Stops the worker; requests still queued complete with status -2. */
 void RaHttp_Shutdown(void);
+/* Requests queued or running (not yet completed). */
+int RaHttp_Pending(void);
+/* For process exit: wait up to max_wait_ms for every request to complete
+ * (queued unlocks reach the server), then stop. A request still running
+ * after that is abandoned: its completion is never delivered, the worker is
+ * left to the process exit, and nothing waits for a network timeout. */
+void RaHttp_ShutdownWithin(int max_wait_ms);
 /* True when this build has a real network backend. */
 int RaHttp_Available(void);
 

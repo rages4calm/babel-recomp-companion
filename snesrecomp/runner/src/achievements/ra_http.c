@@ -18,6 +18,11 @@
 #if defined(__SWITCH__)
 #include <switch.h>
 #endif
+#if defined(_WIN32)
+#include <windows.h>
+#else
+#include <time.h>
+#endif
 
 typedef struct RaReq {
   char *url, *post, *ctype;
@@ -31,7 +36,31 @@ static pthread_cond_t s_cv = PTHREAD_COND_INITIALIZER;
 static RaReq *s_head, *s_tail;
 static pthread_t s_thread;
 static int s_running, s_stop;
+static int s_pending;    /* queued + running, under s_mu */
+static int s_abandon;    /* exit gave up waiting: drop completions */
+/* Held while a completion runs, so an exit that abandons the worker never
+ * destroys the client under a callback still using it. */
+static pthread_mutex_t s_cb_mu = PTHREAD_MUTEX_INITIALIZER;
 static char s_user_agent[256];
+
+static unsigned long long now_ms(void) {
+#if defined(_WIN32)
+  return (unsigned long long)GetTickCount64();
+#else
+  struct timespec ts;
+  clock_gettime(CLOCK_MONOTONIC, &ts);
+  return (unsigned long long)ts.tv_sec * 1000u + (unsigned long long)ts.tv_nsec / 1000000u;
+#endif
+}
+
+static void sleep_ms(int ms) {
+#if defined(_WIN32)
+  Sleep((DWORD)ms);
+#else
+  struct timespec ts = {ms / 1000, (long)(ms % 1000) * 1000000L};
+  nanosleep(&ts, NULL);
+#endif
+}
 
 static char *dup_or_null(const char *s) {
   if (!s) return NULL;
@@ -221,9 +250,16 @@ static void *worker(void *arg) {
     RaBuf body = {0};
     buf_append(&body, "", 0);
     int status = do_request(r, &body);
-    if (r->done) r->done(status, body.data ? body.data : "", body.len, r->userdata);
+    pthread_mutex_lock(&s_cb_mu);
+    if (r->done && !s_abandon) r->done(status, body.data ? body.data : "", body.len, r->userdata);
+    pthread_mutex_unlock(&s_cb_mu);
     free(body.data);
     free_req(r);
+    pthread_mutex_lock(&s_mu);
+    s_pending--;
+    const int abandoned = s_abandon;
+    pthread_mutex_unlock(&s_mu);
+    if (abandoned) break;
   }
   return NULL;
 }
@@ -252,6 +288,7 @@ void RaHttp_Shutdown(void) {
   pthread_mutex_unlock(&s_mu);
   pthread_join(s_thread, NULL);
   s_running = 0;
+  s_pending = 0;
   /* Requests nobody will run: tell their owners. */
   RaReq *r = s_head;
   s_head = s_tail = NULL;
@@ -262,6 +299,42 @@ void RaHttp_Shutdown(void) {
     r = n;
   }
   net_exit();
+}
+
+int RaHttp_Pending(void) {
+  pthread_mutex_lock(&s_mu);
+  const int n = s_running ? s_pending : 0;
+  pthread_mutex_unlock(&s_mu);
+  return n;
+}
+
+void RaHttp_ShutdownWithin(int max_wait_ms) {
+  if (!s_running) return;
+  const unsigned long long until = now_ms() + (unsigned long long)(max_wait_ms > 0 ? max_wait_ms : 0);
+  while (RaHttp_Pending() > 0 && now_ms() < until)
+    sleep_ms(20);
+  if (RaHttp_Pending() == 0) {
+    RaHttp_Shutdown();
+    return;
+  }
+  /* Still waiting on the network: leave the worker to the process exit. */
+  pthread_mutex_lock(&s_cb_mu);   /* no completion is running past here */
+  pthread_mutex_lock(&s_mu);
+  s_abandon = 1;
+  s_stop = 1;
+  RaReq *r = s_head;
+  s_head = s_tail = NULL;
+  pthread_cond_signal(&s_cv);
+  pthread_mutex_unlock(&s_mu);
+  pthread_mutex_unlock(&s_cb_mu);
+  pthread_detach(s_thread);
+  s_running = 0;
+  while (r) {   /* never sent: dropped, the client is going away */
+    RaReq *n = r->next;
+    free_req(r);
+    r = n;
+  }
+  fprintf(stderr, "[ra] exit: a request was still waiting on the network; not waiting longer\n");
 }
 
 void RaHttp_Request(const char *url, const char *post_data, const char *content_type,
@@ -280,6 +353,7 @@ void RaHttp_Request(const char *url, const char *post_data, const char *content_
   pthread_mutex_lock(&s_mu);
   if (s_tail) s_tail->next = r; else s_head = r;
   s_tail = r;
+  s_pending++;
   pthread_cond_signal(&s_cv);
   pthread_mutex_unlock(&s_mu);
 }
