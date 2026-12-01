@@ -3,7 +3,9 @@
 # release, and it never uploads a Windows file: the Windows zip the launcher
 # updates to is made and uploaded on the owner's machine.
 #
-# Checks before anything is uploaded: the run succeeded, it was built from the
+# Checks before anything is uploaded: the GaiaLabs job and each published
+# platform's own job succeeded (platforms GitHub never ran are left for a
+# later run), it was built from the
 # commit the release tag points to (or a later one that changes only workflow
 # files), all three packages are present with
 # matching .sha256 files and the GaiaLabs data, and an asset that is already
@@ -46,9 +48,16 @@ jobs:
           set -euo pipefail
           [[ "$BUILD_RUN" =~ ^[0-9]+$ ]] || { echo "::error::build_run must be a run ID"; exit 1; }
           [[ "$RELEASE_TAG" =~ ^v[0-9A-Za-z.+_-]+$ ]] || { echo "::error::release_tag must be v<VERSION>"; exit 1; }
-          gh run view "$BUILD_RUN" --json workflowName,status,conclusion,headSha > run.json
+          gh run view "$BUILD_RUN" --json workflowName,status,conclusion,headSha,jobs > run.json
           jq -e '.workflowName == "Linux and macOS"' run.json > /dev/null || { echo "::error::not a Linux and macOS run"; exit 1; }
-          jq -e '.status == "completed" and .conclusion == "success"' run.json > /dev/null || { echo "::error::run did not succeed"; exit 1; }
+          jq -e '.status == "completed"' run.json > /dev/null || { echo "::error::run is not finished"; exit 1; }
+          jq -e 'any(.jobs[]; .name == "gaialabs" and .conclusion == "success")' run.json > /dev/null || { echo "::error::the GaiaLabs data job did not succeed"; exit 1; }
+          # Publish each platform whose own job succeeded (GitHub can leave a
+          # job unstarted for want of a runner); a later run adds the rest.
+          tags=$(jq -r '.jobs[] | select(.conclusion == "success") | .name | select(startswith("desktop (")) | split(", ")[1] | rtrimstr(")")' run.json | sort -u | xargs)
+          [ -n "${tags// /}" ] || { echo "::error::no platform job succeeded"; exit 1; }
+          echo "Platforms to publish: $tags"
+          echo "tags=$tags" >> "$GITHUB_OUTPUT"
           tag_sha=$(gh api "repos/$GH_REPO/commits/$RELEASE_TAG" --jq .sha)
           run_sha=$(jq -r .headSha run.json)
           if [ "$tag_sha" != "$run_sha" ]; then
@@ -69,15 +78,16 @@ jobs:
         shell: bash
         env:
           VERSION: ${{ steps.check.outputs.version }}
+          TAGS: ${{ steps.check.outputs.tags }}
         run: |
           set -euo pipefail
           [ "$(tr -d '[:space:]' < VERSION)" = "$VERSION" ] || { echo "::error::VERSION file differs from the tag"; exit 1; }
-          for tag in linux-x86_64 macos-arm64 macos-x86_64; do
+          for tag in $TAGS; do
             gh run download "$BUILD_RUN" -n "babel-recomp-$VERSION-$tag" -D packages
           done
           mapfile -t files < <(find packages -type f | sort)
           expected=()
-          for tag in linux-x86_64 macos-arm64 macos-x86_64; do
+          for tag in $TAGS; do
             expected+=("packages/babel-recomp-$VERSION-$tag.tar.gz" "packages/babel-recomp-$VERSION-$tag.tar.gz.sha256")
           done
           mapfile -t expected < <(printf '%s\n' "${expected[@]}" | sort)
