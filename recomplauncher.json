@@ -12,7 +12,7 @@
     }
   ],
   "start": {
-    "program": ["babel-recomp.exe"],
+    "program": ["babel-recomp.exe", "babel-recomp"],
     "args": ["--no-launcher", "--rom", "{input:game}"]
   },
   "saves": [
@@ -27,6 +27,8 @@
     "logs": [{ "path": "{install}/logs" }]
   },
   "system": {
-    "windows": { "version": "10", "graphics": { "opengl": "3.3" } }
+    "windows": { "version": "10", "graphics": { "opengl": "3.3" } },
+    "linux": { "glibc": "2.38", "graphics": { "opengl": "3.3" } },
+    "macos": { "version": "12", "graphics": { "opengl": "3.3" } }
   }
 }

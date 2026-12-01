@@ -179,8 +179,10 @@ def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = N
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(source, target)
             shutil.copy2(root / "companion/LICENSE-CompanionLauncher.txt", stage)
-            # RecompLauncher (recomplauncher.com) reads this only from the top of
-            # the release, next to the program it starts.
+        # RecompLauncher (recomplauncher.com) reads this only from the top of
+        # each release package, next to the program it starts; every system's
+        # package carries it (it lists each system's program and needs).
+        if binary.suffix not in (".nro", ".3dsx"):
             manifest = root / "recomplauncher.json"
             if manifest.is_symlink() or not manifest.is_file():
                 raise ValueError("Missing or linked recomplauncher.json")

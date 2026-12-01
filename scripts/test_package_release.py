@@ -18,6 +18,7 @@ class PackageTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         self.build = self.root / "build"
         self.build.mkdir()
+        (self.root / "recomplauncher.json").write_text("{}")
         for path in ("assets/image.txt", "i18n/structure.txt", "mods/preloaded/catalog.txt"):
             target = self.build / path
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -135,6 +136,13 @@ class PackageTests(unittest.TestCase):
         # interpreter-only CI zip must never be able to take it.
         with self.assertRaisesRegex(ValueError, "--companion"):
             self.pack_tag("windows-x86_64")
+
+    def test_every_platform_package_carries_recomplauncher_json(self):
+        self.posix_build()
+        for tag in ("linux-x86_64", "macos-arm64"):
+            archive = self.pack_tag(tag)
+            with tarfile.open(archive) as tar:
+                self.assertIn(f"babel-recomp-1.0-{tag}/recomplauncher.json", tar.getnames())
 
     def test_linux_tarball_layout_and_modes(self):
         self.posix_build()
