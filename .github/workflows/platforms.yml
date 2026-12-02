@@ -182,16 +182,17 @@ jobs:
           set -euo pipefail
           extra=()
           if [ -d gaialabs ]; then extra=(--require-gaialabs); fi
+          # Linux packages are .tar.gz, macOS packages .zip (RecompLauncher's rule).
           if [ "$RUNNER_OS" = Linux ]; then
             LIBGL_ALWAYS_SOFTWARE=1 xvfb-run -a -s '-screen 0 1280x800x24' \
               python scripts/check_platform_package.py dist/*.tar.gz --gui "${extra[@]}"
           else
-            python scripts/check_platform_package.py dist/*.tar.gz "${extra[@]}"
+            python scripts/check_platform_package.py dist/*.zip "${extra[@]}"
           fi
       - name: Open the launcher window (macOS runner display; informational)
         if: runner.os == 'macOS'
         continue-on-error: true
-        run: python scripts/check_platform_package.py dist/*.tar.gz --gui
+        run: python scripts/check_platform_package.py dist/*.zip --gui
       - uses: actions/upload-artifact@v4
         with:
           # Named exactly like the release asset; publish-platforms.yml
@@ -200,5 +201,7 @@ jobs:
           path: |
             dist/*.tar.gz
             dist/*.tar.gz.sha256
+            dist/*.zip
+            dist/*.zip.sha256
           if-no-files-found: error
           retention-days: 30

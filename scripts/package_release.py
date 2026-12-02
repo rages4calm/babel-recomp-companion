@@ -5,9 +5,10 @@ packages a build that contains compiled game code instead; the owner decided
 on November 26, 2026 to publish those as binaries. Generated source, ROMs and
 player data stay out of the package either way.
 
-Linux and macOS tags (linux-*, macos-*) produce a .tar.gz instead of a .zip,
-with the executable bit set on the game, and the player guide for those
-platforms (docs/PLATFORMS.md) as the START HERE file."""
+Linux tags (linux-*) produce a .tar.gz and macOS tags (macos-*) a .zip with
+Unix modes (RecompLauncher takes a Mac build only from a .zip named
+-macos-<arch>), each with the executable bit set on the game and the player
+guide for those platforms (docs/PLATFORMS.md) as the START HERE file."""
 from __future__ import annotations
 import argparse
 import hashlib
@@ -87,6 +88,27 @@ def write_tarball(archive: Path, stage: Path, executable: Path) -> None:
                 tar.addfile(info)
 
 
+def write_unix_zip(archive: Path, stage: Path, executable: Path) -> None:
+    """A .zip of one top folder that keeps Unix modes (macOS Archive Utility,
+    unzip and RecompLauncher restore them): the game 0755, folders 0755,
+    everything else 0644, whatever the packaging host's file system says."""
+    with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
+        for source in [stage, *sorted(stage.rglob("*"))]:
+            if source.is_symlink() or not (source.is_file() or source.is_dir()):
+                raise ValueError(f"Unsupported file in package: {source.relative_to(stage)}")
+            name = source.relative_to(stage.parent).as_posix() + ("/" if source.is_dir() else "")
+            info = zipfile.ZipInfo(name, date_time=(1980, 1, 1, 0, 0, 0))
+            info.create_system = 3   # Unix: external_attr carries the mode
+            if source.is_dir():
+                info.external_attr = (0o40755 << 16) | 0x10
+                z.writestr(info, b"")
+            else:
+                mode = 0o755 if source == executable else 0o644
+                info.external_attr = (0o100000 | mode) << 16
+                info.compress_type = zipfile.ZIP_DEFLATED
+                z.writestr(info, source.read_bytes())
+
+
 def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = None,
             gaialabs: Path | None = None, native: bool = False) -> Path:
     if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", tag):
@@ -107,7 +129,8 @@ def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = N
             raise ValueError("Linux and macOS packages are interpreter-only")
     dist = root / "dist"
     dist.mkdir(exist_ok=True)
-    destination = dist / f"{name}.tar.gz" if posix else dist / f"{name}.zip"
+    tarball = tag.startswith("linux-")
+    destination = dist / f"{name}.tar.gz" if tarball else dist / f"{name}.zip"
     # Unique staging is removed on success/failure; replace an existing archive
     # only after the whole payload passes validation.
     with tempfile.TemporaryDirectory(prefix=".package-", dir=dist) as tmp:
@@ -210,8 +233,10 @@ def package(build: Path, tag: str, root: Path = ROOT, companion: Path | None = N
         # not establish their provenance, so do not silently copy them.
         validate_payload(stage)
         archive = Path(tmp) / "verified.archive"
-        if posix:
+        if tarball:
             write_tarball(archive, stage, executable=dest / binary.name)
+        elif posix:
+            write_unix_zip(archive, stage, executable=dest / binary.name)
         else:
             with zipfile.ZipFile(archive, "w", zipfile.ZIP_DEFLATED) as z:
                 for source in sorted(stage.rglob("*")):
@@ -238,7 +263,7 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("build", type=Path)
     parser.add_argument("tag", help="platform tag, e.g. windows-x86_64 (the Windows release, needs --companion), "
-                        "linux-x86_64, macos-arm64, macos-x86_64 (.tar.gz)")
+                        "linux-x86_64 (.tar.gz), macos-arm64, macos-x86_64 (.zip)")
     parser.add_argument("--companion", type=Path, help="Windows managed launcher output directory")
     parser.add_argument("--gaialabs", type=Path, help="folder holding the generated GaiaLabs dialogue pack and map data")
     parser.add_argument("--native", action="store_true",

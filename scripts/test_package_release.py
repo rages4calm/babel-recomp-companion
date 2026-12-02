@@ -141,8 +141,13 @@ class PackageTests(unittest.TestCase):
         self.posix_build()
         for tag in ("linux-x86_64", "macos-arm64"):
             archive = self.pack_tag(tag)
-            with tarfile.open(archive) as tar:
-                self.assertIn(f"babel-recomp-1.0-{tag}/recomplauncher.json", tar.getnames())
+            if archive.name.endswith(".zip"):
+                with zipfile.ZipFile(archive) as z:
+                    names = z.namelist()
+            else:
+                with tarfile.open(archive) as tar:
+                    names = tar.getnames()
+            self.assertIn(f"babel-recomp-1.0-{tag}/recomplauncher.json", names)
 
     def test_linux_tarball_layout_and_modes(self):
         self.posix_build()
@@ -171,7 +176,28 @@ class PackageTests(unittest.TestCase):
         expected = hashlib.sha256(archive.read_bytes()).hexdigest()
         self.assertEqual(checksum.read_bytes(), f"{expected} *{archive.name}\n".encode("ascii"))
 
-    def test_macos_tarball_with_gaialabs(self):
+    def test_macos_zip_keeps_unix_modes(self):
+        # RecompLauncher takes a Mac build only from a .zip named -macos-<arch>.
+        self.posix_build()
+        archive = self.pack_tag("macos-x86_64")
+        self.assertEqual(archive.name, "babel-recomp-1.0-macos-x86_64.zip")
+        self.assertFalse((self.root / "dist/babel-recomp-1.0-macos-x86_64.tar.gz").exists())
+        top = "babel-recomp-1.0-macos-x86_64"
+        with zipfile.ZipFile(archive) as z:
+            infos = {i.filename: i for i in z.infolist()}
+        mode = lambda name: infos[name].external_attr >> 16
+        self.assertTrue(all(i.create_system == 3 for i in infos.values()))
+        self.assertEqual(mode(f"{top}/babel-recomp"), 0o100755)
+        self.assertEqual(mode(f"{top}/LICENSE"), 0o100644)
+        self.assertEqual(mode(f"{top}/"), 0o40755)
+        self.assertIn(f"{top}/START HERE.md", infos)
+        self.assertFalse(any(n.endswith("config.ini") for n in infos))
+        self.assertTrue(all(n.startswith(top + "/") for n in infos))
+        checksum = archive.with_name(archive.name + ".sha256")
+        expected = hashlib.sha256(archive.read_bytes()).hexdigest()
+        self.assertEqual(checksum.read_bytes(), f"{expected} *{archive.name}\n".encode("ascii"))
+
+    def test_macos_zip_with_gaialabs(self):
         self.posix_build()
         data = self.root / "gaialabs"
         data.mkdir()
@@ -182,8 +208,8 @@ class PackageTests(unittest.TestCase):
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_text("synthetic notice")
         archive = self.pack_tag("macos-arm64", gaialabs=data)
-        with tarfile.open(archive) as tar:
-            names = tar.getnames()
+        with zipfile.ZipFile(archive) as z:
+            names = z.namelist()
         for name in ("gaialabs-mods.bin", "GPL-3.0.txt"):
             self.assertIn(f"babel-recomp-1.0-macos-arm64/i18n/{name}", names)
 

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """ROM-free checks of a packaged Linux or macOS build, run on the CI runner.
 
-Extracts the .tar.gz into a fresh folder (so nothing the game writes on start
+Extracts the .tar.gz or .zip into a fresh folder (so nothing the game writes on start
 can reach the package) and checks:
 
   layout   one top folder, the game executable with its executable bit, the
@@ -29,6 +29,7 @@ import stat
 import subprocess
 import sys
 import tarfile
+import zipfile
 import tempfile
 
 REQUIRED = ("babel-recomp", "START HERE.md", "LICENSE", "README.md", "i18n/structure.txt",
@@ -43,6 +44,43 @@ def fail(message: str) -> None:
     raise SystemExit(f"check_platform_package: {message}")
 
 
+def package_top(archive: Path) -> str:
+    """Linux packages are .tar.gz, macOS packages .zip (RecompLauncher's rule)."""
+    for suffix in (".tar.gz", ".zip"):
+        if archive.name.endswith(suffix):
+            return archive.name.removesuffix(suffix)
+    fail(f"not a .tar.gz or .zip package: {archive.name}")
+
+
+def list_members(archive: Path) -> dict[str, tuple[str, int]]:
+    """name -> (kind, Unix mode), kind being file, dir or other."""
+    if archive.name.endswith(".tar.gz"):
+        with tarfile.open(archive) as tar:
+            return {m.name: ("file" if m.isfile() else "dir" if m.isdir() else "other", m.mode)
+                    for m in tar.getmembers()}
+    result = {}
+    with zipfile.ZipFile(archive) as z:
+        for info in z.infolist():
+            mode = info.external_attr >> 16
+            if info.create_system != 3 or not mode:
+                fail(f"zip entry without a Unix mode: {info.filename}")
+            kind = "dir" if stat.S_ISDIR(mode) else "file" if stat.S_ISREG(mode) else "other"
+            result[info.filename.rstrip("/")] = (kind, stat.S_IMODE(mode))
+    return result
+
+
+def extract(archive: Path, destination: str) -> None:
+    if archive.name.endswith(".tar.gz"):
+        with tarfile.open(archive) as tar:
+            tar.extractall(destination, filter="data")
+        return
+    with zipfile.ZipFile(archive) as z:   # zipfile drops modes: restore them
+        for info in z.infolist():
+            target = Path(z.extract(info, destination))
+            if not info.is_dir():
+                os.chmod(target, stat.S_IMODE(info.external_attr >> 16))
+
+
 def check_layout(archive: Path, require_gaialabs: bool) -> str:
     checksum = archive.with_name(archive.name + ".sha256")
     if not checksum.is_file():
@@ -50,13 +88,12 @@ def check_layout(archive: Path, require_gaialabs: bool) -> str:
     expected = f"{hashlib.sha256(archive.read_bytes()).hexdigest()} *{archive.name}\n"
     if checksum.read_text(encoding="ascii") != expected:
         fail(f"{checksum.name} does not match the archive")
-    top = archive.name.removesuffix(".tar.gz")
-    with tarfile.open(archive) as tar:
-        members = {m.name: m for m in tar.getmembers()}
-    for name, member in members.items():
+    top = package_top(archive)
+    members = list_members(archive)
+    for name, (kind, mode) in members.items():
         if name != top and not name.startswith(top + "/"):
             fail(f"entry outside the top folder: {name}")
-        if member.issym() or member.islnk() or not (member.isfile() or member.isdir()):
+        if kind not in ("file", "dir"):
             fail(f"link or special file: {name}")
         if name.lower().endswith(FORBIDDEN_SUFFIXES) or name.endswith(("/config.ini", "/state.toml")):
             fail(f"player data in package: {name}")
@@ -64,7 +101,7 @@ def check_layout(archive: Path, require_gaialabs: bool) -> str:
     for relative in needed:
         if f"{top}/{relative}" not in members:
             fail(f"missing {relative}")
-    if not members[f"{top}/babel-recomp"].mode & stat.S_IXUSR:
+    if not members[f"{top}/babel-recomp"][1] & stat.S_IXUSR:
         fail("babel-recomp is not executable")
     print(f"layout: ok ({len(members)} entries)")
     return top
@@ -91,8 +128,7 @@ def main() -> None:
     if args.layout_only:
         return
     with tempfile.TemporaryDirectory(prefix="iog-smoke-") as tmp:
-        with tarfile.open(archive) as tar:
-            tar.extractall(tmp, filter="data")
+        extract(archive, tmp)
         folder = Path(tmp) / top
         game = folder / "babel-recomp"
         if platform.system() == "Darwin":

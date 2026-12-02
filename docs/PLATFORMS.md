@@ -22,7 +22,8 @@ version has had far more play, so please tell us what works and what does not.
 
 ## How to start
 
-1. Extract the whole `.tar.gz` somewhere you can write to, such as your home
+1. Extract the whole download (`.tar.gz` on Linux, `.zip` on macOS; both keep
+   the game marked as a program) somewhere you can write to, such as your home
    folder or Documents. The game keeps its settings and saves in that folder,
    next to the `babel-recomp` program, so do not put it in a read-only place.
 2. Start `babel-recomp`:

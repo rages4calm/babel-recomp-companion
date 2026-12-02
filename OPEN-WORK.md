@@ -1,7 +1,7 @@
 # Open work
 
 What is still to do, and what was not fixed or not tested, as of December 1,
-2026 (release `v0.4.1`; later sections are dated by the beta
+2026 (release `v0.4.2`; later sections are dated by the beta
 they describe, and a later entry supersedes an earlier one on the same
 point). Read `HANDOFF.md` for
 how things are built and where the evidence lives; this file is only the list.
@@ -13,6 +13,19 @@ played it.
 Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
+
+## 0.4.2 (December 1): bicubic Soft, Mac packages as zips
+
+- Scaling "Soft" is a built-in bicubic filter (HANDOFF "Local deltas to the
+  vendored runner for the bicubic Soft filter"). Checked by headless OpenGL
+  captures of South Cape on the owner's NVIDIA card; not checked on AMD/Intel
+  GPUs or on Linux/macOS drivers, and the SDL renderer shows it bilinear.
+- macOS packages are `.zip` with Unix modes instead of `.tar.gz`: RecompLauncher
+  only takes a Mac build from a zip, so the store showed no macOS for 0.4.1.
+  Not yet seen: the store listing macOS after this release, and a person
+  opening the zip on a Mac (CI checks the executable bit and signature).
+- Linux stays `.tar.gz`; RecompLauncher also suggests an AppImage and a build
+  in an older container (ubuntu 22.04) for older distributions. Not done.
 
 ## 0.4.1 (December 1): RecompLauncher sees the manifest again
 

@@ -86,15 +86,19 @@ jobs:
             gh run download "$BUILD_RUN" -n "babel-recomp-$VERSION-$tag" -D packages
           done
           mapfile -t files < <(find packages -type f | sort)
+          # One archive per platform with its .sha256: .tar.gz (Linux, and
+          # macOS before 0.4.2) or .zip (macOS from 0.4.2, RecompLauncher's rule).
           expected=()
           for tag in $TAGS; do
-            expected+=("packages/babel-recomp-$VERSION-$tag.tar.gz" "packages/babel-recomp-$VERSION-$tag.tar.gz.sha256")
+            base="packages/babel-recomp-$VERSION-$tag"
+            if [ -f "$base.zip" ]; then ext=zip; else ext=tar.gz; fi
+            expected+=("$base.$ext" "$base.$ext.sha256")
           done
           mapfile -t expected < <(printf '%s\n' "${expected[@]}" | sort)
           if [ "${files[*]}" != "${expected[*]}" ]; then
             echo "::error::unexpected package files: ${files[*]}"; exit 1
           fi
-          for archive in packages/*.tar.gz; do
+          for archive in $(ls packages/*.tar.gz packages/*.zip 2>/dev/null); do
             python3 scripts/check_platform_package.py "$archive" --layout-only --require-gaialabs
           done
       - name: Upload to the release
