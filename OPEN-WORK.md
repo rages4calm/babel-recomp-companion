@@ -1,7 +1,7 @@
 # Open work
 
 What is still to do, and what was not fixed or not tested, as of December 1,
-2026 (release `v0.4.2`; later sections are dated by the beta
+2026 (release `v0.4.3`; later sections are dated by the beta
 they describe, and a later entry supersedes an earlier one on the same
 point). Read `HANDOFF.md` for
 how things are built and where the evidence lives; this file is only the list.
@@ -14,7 +14,7 @@ Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
 
-## Next release (not yet released): the updater updates in place (issue 11)
+## 0.4.3 (December 2): the updater updates in place (issue 11)
 
 - Issue 11: Update installed into a new `v<version>` folder beside the old one and
   deleted the old one, so the folder name changed (breaking shortcuts and frontends)
