@@ -195,10 +195,10 @@ public static partial class NativeModSettings
         var text = Decode(bytes); var wide = Find(text, "feature", WideViewKey); var hd = Find(text, "feature", HdKey);
         // Both are on in the game's catalog until the state file says otherwise.
         return new(wide == null || Enabled(wide), hd == null || Enabled(hd),
-            (hd == null ? null : Value(SplitValues(hd.Body).Values, "filter")) == "smooth" ? "smooth" : "sharp");
+            (hd == null ? null : Value(SplitValues(hd.Body).Values, "filter")) switch { "smooth" => "smooth", "soft" => "soft", _ => "sharp" });
     }
     public static void ApplyDisplay(string engineDirectory, DisplayState state) {
-        if (state.Filter is not ("sharp" or "smooth")) throw new ArgumentException("Unknown scaling filter.");
+        if (state.Filter is not ("sharp" or "smooth" or "soft")) throw new ArgumentException("Unknown scaling filter.");
         Edit(engineDirectory, (text, newline) => {
             text = Upsert(text, "package", new Dictionary<string,string> { ["id"] = "iog.graphics" }, "version", "\"1.0.0\"", newline);
             text = Upsert(text, "feature", WideViewKey, "enabled", state.WideView ? "true" : "false", newline);

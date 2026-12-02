@@ -69,7 +69,8 @@ The first CRT photo remains historical; owner settings are unchanged.
 
 The implemented faithful recommendation is SquarePixels plus SharpPixels.
 Optional xBR gives a visibly smoother showcase; it changes art edges and is
-an aesthetic choice. The existing `sharp.glslp` contrast preset is a separate
+an aesthetic choice. Soft (December 1) is a built-in bicubic filter, not
+bilinear `LinearFiltering`. The existing `sharp.glslp` contrast preset is a separate
 alternative and bypasses built-in SharpPixels/xBR, so those effects are not
 stacked. All four have actual NVIDIA readbacks and distinct outputs; only
 clean nearest is source-pixel equivalence. No new texture pack is involved.

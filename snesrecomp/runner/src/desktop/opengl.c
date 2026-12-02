@@ -69,7 +69,7 @@ void snesrecomp_opengl_set_horizontal_scale(int scale) {
 }
 static unsigned int g_program, g_flash_program, g_VAO;
 /* PresentFilter programs (0 if they failed to build: plain program). */
-static unsigned int g_sharp_program, g_smooth_program;
+static unsigned int g_sharp_program, g_smooth_program, g_soft_program;
 static unsigned int g_layer_texture;   /* the frame layer, see DrawFrameLayer */
 static int g_layer_tw, g_layer_th;
 static int FrameLayerUsable(void);
@@ -89,6 +89,36 @@ static const char *kSharpFs =
     "  vec2 d = max(fwidth(px), vec2(1e-5));\n"
     "  px = seam + clamp((px - seam) / d, -0.5, 0.5);\n"
     "  FragColor = texture(texture1, px / uSrc).SWZ;\n"
+    "}\n";
+
+/* Soft: bicubic over the 4x4 texels around each output pixel, with the
+ * Mitchell-Netravali kernel (B = C = 1/3), whose weights sum to one: soft
+ * without bilinear's blur or ringing on hard pixel edges. Needs GL_NEAREST
+ * (texelFetch). Written for this project, not taken from a GPL shader. */
+static const char *kSoftFs =
+    "precision highp float;\n"
+    "out vec4 FragColor;\n"
+    "in vec2 TexCoord;\n"
+    "uniform sampler2D texture1;\n"
+    "uniform vec2 uSrc;\n"
+    "float W(float x) {\n"
+    "  x = abs(x);\n"
+    "  if (x < 1.0) return (7.0 * x * x * x - 12.0 * x * x + 16.0 / 3.0) / 6.0;\n"
+    "  if (x < 2.0) return (-7.0 / 3.0 * x * x * x + 12.0 * x * x - 20.0 * x + 32.0 / 3.0) / 6.0;\n"
+    "  return 0.0;\n"
+    "}\n"
+    "void main(void) {\n"
+    "  vec2 px = TexCoord * uSrc - 0.5;\n"
+    "  ivec2 b = ivec2(floor(px));\n"
+    "  vec2 f = px - floor(px);\n"
+    "  ivec2 hi = ivec2(uSrc) - 1;\n"
+    "  vec4 sum = vec4(0.0);\n"
+    "  for (int j = -1; j <= 2; j++) {\n"
+    "    float wy = W(float(j) - f.y);\n"
+    "    for (int i = -1; i <= 2; i++)\n"
+    "      sum += W(float(i) - f.x) * wy * texelFetch(texture1, clamp(b + ivec2(i, j), ivec2(0), hi), 0).SWZ;\n"
+    "  }\n"
+    "  FragColor = clamp(sum, 0.0, 1.0);\n"
     "}\n";
 
 /* Smooth: xBR level 2 (after Hyllian's xBR), one pass at any scale. Each
@@ -511,6 +541,7 @@ static bool OpenGLRenderer_Init(SDL_Window *window) {
 
   g_sharp_program = BuildFilterProgram(vs, head, kSharpFs);
   g_smooth_program = BuildFilterProgram(vs, head, kSmoothFs);
+  g_soft_program = BuildFilterProgram(vs, head, kSoftFs);
 
   GlslShader_SetGles(g_gles);
   LoadShaderFromConfig();
@@ -816,8 +847,11 @@ static void OpenGLRenderer_EndDraw(void) {
       mode = kPresentFilter_Sharp;
     if (mode == kPresentFilter_Sharp && !g_sharp_program)
       mode = kPresentFilter_Config;
+    if (mode == kPresentFilter_Soft && !g_soft_program)
+      mode = kPresentFilter_Config;
     unsigned int prog = mode == kPresentFilter_Sharp ? g_sharp_program :
-                        mode == kPresentFilter_Smooth ? g_smooth_program : g_program;
+                        mode == kPresentFilter_Smooth ? g_smooth_program :
+                        mode == kPresentFilter_Soft ? g_soft_program : g_program;
     glUseProgram(prog);
     if (prog != g_program) {
       glUniform1i(glGetUniformLocation(prog, "texture1"), 0);
@@ -828,7 +862,7 @@ static void OpenGLRenderer_EndDraw(void) {
       glUniform4i(glGetUniformLocation(prog, "nearestViewport"), viewport.x, viewport.y, viewport.width, viewport.height);
     }
     int filter = mode == kPresentFilter_Sharp ? GL_LINEAR :
-                 mode == kPresentFilter_Smooth ? GL_NEAREST :
+                 mode == kPresentFilter_Smooth || mode == kPresentFilter_Soft ? GL_NEAREST :
                  g_config.linear_filtering ? GL_LINEAR : GL_NEAREST;
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);

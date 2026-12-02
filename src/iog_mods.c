@@ -782,13 +782,14 @@ void IogWorldMapEnhancedSet(int on)
 /* ---- HD scaling (presentation only) -------------------------------------- */
 
 /* How the picture is scaled up to the screen: crisp square pixels, or the
- * art's edges redrawn smooth (present_filter.h). Off: the [Graphics]
+ * art's edges redrawn smooth, or soft bicubic (present_filter.h). Off: the [Graphics]
  * LinearFiltering setting, as without mods. */
 static void ActivateHd(void)
 {
     char v[16] = "";
     snes_mod_runtime_feature_option_value_c("iog.graphics", "hd", "filter", v, sizeof(v));
-    PresentFilter_Set(strcmp(v, "smooth") == 0 ? kPresentFilter_Smooth : kPresentFilter_Sharp);
+    PresentFilter_Set(strcmp(v, "smooth") == 0 ? kPresentFilter_Smooth :
+                      strcmp(v, "soft") == 0 ? kPresentFilter_Soft : kPresentFilter_Sharp);
 }
 
 /* A frame callback that must see each frame before anything here writes HP

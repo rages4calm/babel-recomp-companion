@@ -5,7 +5,7 @@
 static int g_filter = kPresentFilter_Config;
 
 void PresentFilter_Set(int filter) {
-  g_filter = filter >= kPresentFilter_Config && filter <= kPresentFilter_Smooth
+  g_filter = filter >= kPresentFilter_Config && filter <= kPresentFilter_Soft
                  ? filter : kPresentFilter_Config;
 }
 

@@ -69,6 +69,15 @@ try {
     Check(shown.Values["video.picture"].GetString() == "classic" && shown.Values["video.widescreen"].GetBoolean() && !NativeModSettings.ReadDisplay(exeDir).WideView, "classic picture is the old widescreen alone");
     shown.Values["video.picture"] = OptionValue.From("wide"); adapter.ApplySettings(profile, shown.Values, shown.Revision);
     Check(adapter.ReadSettings(profile).Values["video.picture"].GetString() == "wide", "wide view round trips");
+    shown = adapter.ReadSettings(profile); shown.Values["video.scaling"] = OptionValue.From("soft"); adapter.ApplySettings(profile, shown.Values, shown.Revision);
+    shown = adapter.ReadSettings(profile); mods = NativeModSettings.ReadDisplay(exeDir);
+    Check(shown.Values["video.scaling"].GetString() == "soft" && mods.Hd && mods.Filter == "soft" && File.ReadAllText(config).Contains("LinearFilter = 0"), "soft scaling selects the bicubic filter, not LinearFiltering");
+    NativeModSettings.ApplyDisplay(exeDir, new(true, false, "sharp"));   // Soft as 0.4.1 stored it: HD off, bilinear on
+    File.WriteAllText(config, File.ReadAllText(config).Replace("LinearFilter = 0", "LinearFilter = 1"));
+    shown = adapter.ReadSettings(profile);
+    Check(shown.Values["video.scaling"].GetString() == "soft", "old bilinear Soft still reads as Soft");
+    adapter.ApplySettings(profile, shown.Values, shown.Revision); mods = NativeModSettings.ReadDisplay(exeDir);
+    Check(mods.Hd && mods.Filter == "soft" && File.ReadAllText(config).Contains("LinearFilter = 0"), "the next Apply moves old Soft to bicubic");
     Check(adapter.ReadSettings(profile).Values["audio.volume"].GetInt32() == 62, "read applied native setting");
     Check(text.Contains("Mode7Enabled = 1") && text.Contains("EnhancedMode7 = 1"), "apply shared Mode 7 without changing legacy HD-pack setting");
     Check(text.Contains("Mode7Scale = 16") && text.Contains("Mode7Supersample = 2"), "Mode 7 toggle preserves quality and sampling");

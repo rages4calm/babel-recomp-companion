@@ -146,7 +146,7 @@ int IogHoldAdvanceGet(void);
 void IogHoldAdvanceSet(int v);
 
 /* ---- HD scaling (iog.graphics/hd) ---------------------------------------- */
-static const char *const kScaling[] = {"ORIGINAL", "SHARP PIXELS", "SMOOTH (XBR)"};
+static const char *const kScaling[] = {"ORIGINAL", "SHARP PIXELS", "SMOOTH (XBR)", "SOFT (BICUBIC)"};
 
 static int ScalingGet(void *ud) { (void)ud; return PresentFilter_Get(); }
 static void ScalingSet(void *ud, int v)
@@ -154,7 +154,7 @@ static void ScalingSet(void *ud, int v)
     (void)ud;
     PresentFilter_Set(v);
     snes_mod_runtime_persist_feature_c("iog.graphics", "hd", v != 0, v ? "filter" : NULL,
-                                       v == 2 ? "smooth" : "sharp");
+                                       v == 2 ? "smooth" : v == 3 ? "soft" : "sharp");
 }
 
 /* ---- hold to advance (iog.enhancements/hold_advance) ---------------------- */
@@ -291,7 +291,7 @@ static const char *const kEs[][2] = {
     {"RETROACHIEVEMENTS", "RETROACHIEVEMENTS"}, {"ACHIEVEMENTS", "LOGROS"},
     {"SYSTEM", "SISTEMA"}, {"SAVE STATES", "ESTADOS GUARDADOS"}, {"RESET GAME", "REINICIAR JUEGO"},
     {"QUIT GAME", "SALIR DEL JUEGO"}, {"HD SCALING", "ESCALADO HD"}, {"ORIGINAL", "ORIGINAL"},
-    {"SHARP PIXELS", "PÍXELES NÍTIDOS"}, {"SMOOTH (XBR)", "SUAVE (XBR)"}, {"LANGUAGE", "IDIOMA"},
+    {"SHARP PIXELS", "PÍXELES NÍTIDOS"}, {"SMOOTH (XBR)", "SUAVE (XBR)"}, {"SOFT (BICUBIC)", "DIFUSO (BICÚBICO)"}, {"LANGUAGE", "IDIOMA"},
     {"ENGLISH (ADD ROM IN LAUNCHER)", "ENGLISH (AÑADE ROM EN EL LANZADOR)"},
     {"ENGLISH (ROM IN LANGUAGES FOLDER)", "ENGLISH (ROM EN LA CARPETA LANGUAGES)"},
     {"HOLD TO ADVANCE TEXT", "MANTENER PARA AVANZAR"}, {"SLOW", "LENTO"}, {"NORMAL", "NORMAL"},
@@ -368,7 +368,7 @@ void IogSettingsInstall(void)
     it.kind = kSnesSetting_Choice;
     it.label = "HD SCALING";
     it.choices = kScaling;
-    it.count = 3;
+    it.count = 4;
     it.get = ScalingGet;
     it.set = ScalingSet;
     snes_settings_menu_add(&it);

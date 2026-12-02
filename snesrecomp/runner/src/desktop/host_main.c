@@ -4167,7 +4167,9 @@ static void SdlRenderer_EndDraw(void) {
   /* HD scaling: Sharp (and Smooth, which needs the OpenGL presenter) as
    * SDL's pixel-art mode where available. Set per present: the texture is
    * recreated whenever the frame size changes. */
-  if (PresentFilter_Get() == kPresentFilter_Config ||
+  if (PresentFilter_Get() == kPresentFilter_Soft)
+    snesrecomp_sdl_set_texture_linear(g_texture, true);   /* SDL's nearest to bicubic */
+  else if (PresentFilter_Get() == kPresentFilter_Config ||
       !snesrecomp_sdl_set_texture_pixelart(g_texture))
     snesrecomp_sdl_set_texture_linear(g_texture, g_config.linear_filtering);
   SDL_RenderClear(g_renderer);

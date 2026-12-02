@@ -392,6 +392,27 @@ Local deltas to the vendored runner from the owner's first playtest
   SDL joystick id seated as that player (-1: none, raw joystick); the game's
   controller rumble (`src/iog_rumble.c`) addresses player 1's pad with it.
 
+Local deltas to the vendored runner for the bicubic Soft filter (December 1;
+carry them across any SNESRecomp update). Scaling "Soft" was HD scaling off plus
+`LinearFiltering` (bilinear), which also turned the GPU world renderer off; it is
+now an HD filter of its own:
+
+- `present_filter.h/.c`: `kPresentFilter_Soft = 3` (Set accepts it).
+- `desktop/opengl.c`: `kSoftFs`, a 4x4 bicubic (Mitchell-Netravali, B = C = 1/3,
+  texelFetch, GL_NEAREST) written for this project (libretro's bicubic is GPL,
+  so none of it is used); `g_soft_program`, falling back to the plain program if
+  it fails to build. Like Sharp and Smooth it filters 1x frames; frames from the
+  GPU world renderer are drawn exactly as before.
+- `desktop/host_main.c`: the SDL presenter shows Soft as bilinear.
+
+Game side: `iog.graphics/hd` option `filter = "soft"` (manifest choice), in-game
+HD SCALING gains SOFT (BICUBIC) / DIFUSO (BICÚBICO), and the launcher writes
+Soft as HD on + `filter = "soft"` + `LinearFiltering = 0`. A Soft stored the
+0.4.1 way still reads as Soft and is moved over on the next Apply (tests in
+`companion/tests/Program.cs`). Headless captures of South Cape (Wide view and
+Original, 1920x1080) gave distinct pictures for Sharp, Smooth, Soft and old
+Soft; evidence under ignored `.local/batch-001/soft-filter/`.
+
 Local deltas to the vendored runner for RetroAchievements (December 1; carry
 them across any SNESRecomp update). The game now builds the framework's
 rcheevos client instead of the Gaia-local opt-out, and the local achievement

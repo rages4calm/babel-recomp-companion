@@ -27,7 +27,7 @@ public sealed class GameAdapter : JsonGameAdapterBase
             Choices: new[] { new ChoiceItem("wide", "Wide view (recommended)"), new ChoiceItem("classic", "Classic 16:9"), new ChoiceItem("original", "Original 4:3") });
         yield return new OptionDefinition(ScalingId, "Display", "Scaling", OptionKind.Choice, OptionValue.From("sharp"),
             "How the picture is enlarged to your screen. Works with every Picture choice. Sharp keeps each pixel a clean square. Smooth edges redraws curves and diagonals at screen resolution. Soft blurs. Plain is unfiltered and can look uneven at odd window sizes.",
-            Choices: new[] { new ChoiceItem("sharp", "Sharp pixels (recommended)"), new ChoiceItem("smooth", "Smooth edges (xBR)"), new ChoiceItem("soft", "Soft (blurred)"), new ChoiceItem("plain", "Plain") });
+            Choices: new[] { new ChoiceItem("sharp", "Sharp pixels (recommended)"), new ChoiceItem("smooth", "Smooth edges (xBR)"), new ChoiceItem("soft", "Soft (bicubic)"), new ChoiceItem("plain", "Plain") });
         foreach (var option in native.Where(x => x != mode)) yield return option;
     }
     private static readonly GameDefinition Game = new(
@@ -102,7 +102,8 @@ public sealed class GameAdapter : JsonGameAdapterBase
         try { display = NativeModSettings.ReadDisplay(Path.GetDirectoryName(read.Values["engine.path"].GetString()!)!); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException) { }
         read.Values[PictureId] = OptionValue.From(display.WideView ? "wide" : read.Values["video.widescreen"].GetBoolean() ? "classic" : "original");
-        read.Values[ScalingId] = OptionValue.From(display.Hd ? (display.Filter == "smooth" ? "smooth" : "sharp") : read.Values["video.filter"].GetBoolean() ? "soft" : "plain");
+        // Soft used to be HD scaling off plus LinearFiltering (bilinear); it still reads as Soft, and the next Apply moves it to bicubic.
+        read.Values[ScalingId] = OptionValue.From(display.Hd ? display.Filter : read.Values["video.filter"].GetBoolean() ? "soft" : "plain");
         return read;
     }
 
@@ -136,12 +137,16 @@ public sealed class GameAdapter : JsonGameAdapterBase
         // The two hidden game settings follow the visible choices; an unchanged choice leaves them alone.
         var effective = values.ToDictionary(pair => pair.Key, pair => pair.Value.Clone());
         effective["video.widescreen"] = picture == current.Values[PictureId].GetString() ? current.Values["video.widescreen"].Clone() : OptionValue.From(picture != "original");
-        effective["video.filter"] = scaling == current.Values[ScalingId].GetString() ? current.Values["video.filter"].Clone() : OptionValue.From(scaling == "soft");
+        // Every Scaling choice now leaves LinearFiltering off: Soft is the game's bicubic filter. A Soft
+        // still stored the old way (bilinear) moves over on this Apply, unless the game is running.
+        var moveOldSoft = scaling == "soft" && current.Values["video.filter"].GetBoolean() && !displayChanged &&
+            !NativeModSettings.IsEngineRunning(values["engine.path"].GetString()!);
+        effective["video.filter"] = scaling == current.Values[ScalingId].GetString() && !moveOldSoft ? current.Values["video.filter"].Clone() : OptionValue.From(false);
         NativeSettings.Apply(current, effective,
             () => { if (ReadSettings(profile).Revision != expectedRevision) throw new SettingsConflictException(); },
             () => Store(profile).Write(paths, stored.Revision));
         if (promptsChanged) NativeModSettings.ApplyPrompts(engineDirectory, prompts);
-        if (displayChanged) NativeModSettings.ApplyDisplay(engineDirectory, new(picture == "wide", scaling is "sharp" or "smooth", scaling == "smooth" ? "smooth" : "sharp"));
+        if (displayChanged || moveOldSoft) NativeModSettings.ApplyDisplay(engineDirectory, new(picture == "wide", scaling != "plain", scaling == "plain" ? "sharp" : scaling));
     }
 
     public override Readiness CheckReady(ProfileDescriptor profile, IReadOnlyDictionary<string, JsonElement> values)
