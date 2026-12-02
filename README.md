@@ -12,6 +12,19 @@ retranslation, RetroAchievements and optional orchestral MSU-1 music.
 **[Watch the trailer](https://youtu.be/wTd_WI3gQ_g)** ·
 **[See every display setting in real frames, up to 32:9](https://carl-prewitt.com/Illusion-of-Gaia-Showcase/)**
 
+> [!TIP]
+> ### 🎵 Want the orchestral MSU-1 soundtrack? Get it yourself, it's faster
+> The soundtrack is a large download (about 670 MB) and is not part of the game download.
+> The quickest way to get it:
+>
+> 1. Go to the **[Illusion of Gaia MSU-1 thread on Zeldix](https://www.zeldix.net/t1604-illusion-of-gaiatime-gaia-trilogy-ii)**
+>    and download **Illusion of Gaia Orchestra by JUD6MENT** from the link there.
+> 2. In the Companion launcher, open **Soundtrack** and choose **Import ZIP…** (or
+>    **Import folder…** if you already extracted it).
+>
+> The launcher checks every track and turns the music on. Restart the game to hear it.
+> The original SNES music stays the default until you import a pack. More: [MSU-1 guide](docs/MSU1.md).
+
 <a href="https://recomplauncher.com"><picture><source media="(prefers-color-scheme: dark)" srcset="https://recomplauncher.com/assets/press/launcher/badge-light.svg"><img alt="Get it on RecompLauncher" src="https://recomplauncher.com/assets/press/launcher/badge-dark.svg" height="48"></picture></a>
 
 Found a problem? Please
