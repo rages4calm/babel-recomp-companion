@@ -60,40 +60,37 @@ public sealed record UpdateRelease(ReleaseVersion Version, string Tag, string Ti
 {
     /// <summary>The single top folder inside the zip, which is also the zip's name.</summary>
     public string TopFolder => Zip.Name[..^4];
-    public string FolderName => "v" + Version;
 }
 public sealed record UpdateCheck(ReleaseVersion? Current, UpdateRelease? Latest)
 {
     public bool IsNewer => Latest != null && (Current == null || Latest.Version > Current);
 }
 public sealed record UpdateProgress(string Phase, long Done, long Total);
-public sealed record InstallResult(string NewDirectory, int FilesCarried, IReadOnlyList<string> MovedFolders, IReadOnlyList<string> Shortcuts, IReadOnlyList<string> Warnings);
+public sealed record InstallResult(string NewDirectory, int FilesReplaced, IReadOnlyList<string> Removed, IReadOnlyList<string> Warnings);
 public sealed record FinishResult(string State, string? OldDirectory, IReadOnlyList<string> Kept, string Message);
 
 /// <summary>Clear, player-facing failure; the message is shown as is.</summary>
 public sealed class UpdateException : Exception { public UpdateException(string message, Exception? inner = null) : base(message, inner) { } }
 
 /// <summary>
-/// Finds, verifies and installs a newer Companion build beside the current one.
-/// Nothing is installed unless the player asks; all writes stay inside the
-/// folder that holds the install (plus the player's own shortcuts that point at it).
-/// Test hooks: GAIA_UPDATE_FEED (http(s) URL or file path of a releases JSON;
-/// loopback http allowed only then), GAIA_UPDATE_SHORTCUT_DIRS (';'-separated).
+/// Finds, verifies and installs a newer Companion build in place, in the folder it runs from.
+/// Nothing is installed unless the player asks; all writes stay inside that folder, and only
+/// the files a release ships are replaced (saves, settings and the folder's name never change).
+/// Test hook: GAIA_UPDATE_FEED (http(s) URL or file path of a releases JSON; loopback http
+/// allowed only then).
 /// </summary>
 public static class UpdateService
 {
     public const string DefaultFeed = "https://api.github.com/repos/rages4calm/babel-recomp-companion/releases?per_page=50";
-    public const string FeedVariable = "GAIA_UPDATE_FEED", ShortcutVariable = "GAIA_UPDATE_SHORTCUT_DIRS";
+    public const string FeedVariable = "GAIA_UPDATE_FEED";
     public const string LauncherName = "illusion-of-gaia.Companion.exe", EngineName = "babel-recomp.exe";
     public const string ManifestName = ".companion-package.json", MarkerName = ".companion-update.json";
     private const string WorkPrefix = ".companion-update-", OldPrefix = ".companion-old-", LockName = ".companion-update.lock";
     private const string UserAgent = "IllusionOfGaiaCompanion-Updater";
     private static readonly string[] PlayerFolders = { "UserData", "saves", "msu1", "screenshots", "diagnostics", "logs" };
     private static readonly string[] PlayerFiles = { "config.ini", "keybinds.ini", "rom.cfg", "gaia-launcher.ico", "mods/preloaded/state.toml" };
-    /// <summary>Text files that may store absolute paths into the install (the soundtrack pack, the ROM).</summary>
+    /// <summary>Text files a side-by-side update (0.4.2 and older) copied with paths rewritten.</summary>
     private static readonly string[] PathFiles = { "config.ini", "rom.cfg", "mods/preloaded/state.toml" };
-    private static readonly string[] AlwaysMoved = { "msu1" };
-    private const long MoveThreshold = 64L << 20;
     private const long MaxPackageBytes = 2L << 30;
     private static readonly JsonSerializerOptions Json = new() { WriteIndented = true };
 
@@ -388,181 +385,142 @@ public static class UpdateService
     }
 
     private sealed record PackageManifest(string Version, List<string> Files);
-    private sealed record Marker(string From, string FromVersion, string Version, int LauncherProcess, List<string> Carried);
-    private sealed record CarryPlan(List<string> Files, List<string> MoveEntries, List<string> Rewrite);
+    /// <summary>
+    /// Left by an update for the new build's first start. An in-place update (0.4.3 and later) names the
+    /// install itself in From and the hidden folder holding the replaced files in Backup. Older updaters
+    /// installed beside the previous folder: From is that folder and Backup is absent.
+    /// </summary>
+    private sealed record Marker(string From, string FromVersion, string Version, int LauncherProcess, List<string> Carried, string? Backup = null);
 
-    /// <summary>Decides what in the old install belongs to the player rather than the package.</summary>
-    private static CarryPlan PlanCarryOver(string oldDir, ISet<string> newPackage)
-    {
-        HashSet<string>? oldPackage = null;
-        try {
-            var manifest = Path.Combine(oldDir, ManifestName);
-            if (File.Exists(manifest)) oldPackage = new(JsonSerializer.Deserialize<PackageManifest>(File.ReadAllText(manifest))?.Files ?? new(), StringComparer.OrdinalIgnoreCase);
-        } catch (JsonException) { oldPackage = null; }
-        var plan = new CarryPlan(new(), new(), new());
-        var always = new HashSet<string>(PlayerFiles, StringComparer.OrdinalIgnoreCase);
-        void Visit(DirectoryInfo dir, string relative) {
-            foreach (var entry in dir.EnumerateFileSystemInfos()) {
-                var rel = relative.Length == 0 ? entry.Name : relative + "/" + entry.Name;
-                if (relative.Length == 0 && (entry.Name is ManifestName or MarkerName or LockName || entry.Name.StartsWith(WorkPrefix, StringComparison.OrdinalIgnoreCase))) continue;
-                var playerTree = PlayerFolders.Any(f => rel.Equals(f, StringComparison.OrdinalIgnoreCase) || rel.StartsWith(f + "/", StringComparison.OrdinalIgnoreCase));
-                if ((entry.Attributes & FileAttributes.ReparsePoint) != 0) {
-                    // A link (often a soundtrack kept on another drive): move the link itself, never read through it.
-                    if (!newPackage.Contains(rel) && !newPackage.Any(p => p.StartsWith(rel + "/", StringComparison.OrdinalIgnoreCase))) plan.MoveEntries.Add(rel);
-                    continue;
-                }
-                if (entry is DirectoryInfo sub) {
-                    var topMove = relative.Length == 0 && playerTree && !newPackage.Any(p => p.StartsWith(rel + "/", StringComparison.OrdinalIgnoreCase))
-                        && (AlwaysMoved.Contains(entry.Name, StringComparer.OrdinalIgnoreCase) || Size(sub) > MoveThreshold);
-                    if (topMove) plan.MoveEntries.Add(rel); else Visit(sub, rel);
-                    continue;
-                }
-                if (newPackage.Contains(rel)) continue;                              // the new build's own file wins
-                if (!playerTree && !always.Contains(rel) && oldPackage != null && oldPackage.Contains(rel)) continue;   // a file the old package shipped
-                plan.Files.Add(rel);
-                if (PathFiles.Contains(rel, StringComparer.OrdinalIgnoreCase)) plan.Rewrite.Add(rel);
-            }
-        }
-        Visit(new DirectoryInfo(oldDir), "");
-        return plan;
-    }
-    private static long Size(DirectoryInfo dir)
-    {
-        long total = 0;
-        foreach (var e in dir.EnumerateFileSystemInfos()) {
-            if ((e.Attributes & FileAttributes.ReparsePoint) != 0) continue;
-            total += e is FileInfo f ? f.Length : Size((DirectoryInfo)e);
-            if (total > MoveThreshold) return total;
-        }
-        return total;
-    }
-
-    /// <summary>Copies a player text file, pointing paths that named the old folder at the new one.
-    /// mods/preloaded/state.toml is always written without a BOM, which is how the game writes it.</summary>
-    public static byte[] RewriteText(byte[] bytes, string oldDir, string newDir, bool stripBom)
-    {
-        var bom = bytes.AsSpan().StartsWith(new byte[] { 239, 187, 191 });
-        string text;
-        try { text = new UTF8Encoding(false, true).GetString(bytes, bom ? 3 : 0, bytes.Length - (bom ? 3 : 0)); }
-        catch (DecoderFallbackException) { return bytes; }   // not UTF-8 text: carry the exact bytes
-        var forms = new[] {
-            (oldDir, newDir),
-            (oldDir.Replace("\\", "\\\\"), newDir.Replace("\\", "\\\\")),
-            (oldDir.Replace('\\', '/'), newDir.Replace('\\', '/'))
-        }.Distinct();
-        foreach (var (from, to) in forms)
-            text = Regex.Replace(text, Regex.Escape(from) + @"(?=[\\/""'\r\n]|$)", to.Replace("$", "$$"), RegexOptions.IgnoreCase);
-        var encoding = new UTF8Encoding(bom && !stripBom);
-        return encoding.GetPreamble().Concat(encoding.GetBytes(text)).ToArray();
-    }
+    /// <summary>Saves, settings and the player's own folders: an update never writes, moves or removes these.</summary>
+    private static bool IsPlayerPath(string rel) =>
+        PlayerFiles.Contains(rel, StringComparer.OrdinalIgnoreCase) ||
+        PlayerFolders.Any(f => rel.Equals(f, StringComparison.OrdinalIgnoreCase) || rel.StartsWith(f + "/", StringComparison.OrdinalIgnoreCase));
 
     public sealed class InstallOptions
     {
-        public IReadOnlyList<string>? ShortcutDirectories { get; init; }
-        /// <summary>Test hook: called before each step ("copy:&lt;path&gt;", "move:&lt;path&gt;", "marker"); throwing simulates a failure there.</summary>
+        /// <summary>Test hook: called before each step ("replace:&lt;path&gt;", "remove:&lt;path&gt;", "manifest", "marker"); throwing simulates a failure there.</summary>
         public Action<string>? Step { get; init; }
         public int LauncherProcess { get; init; } = Environment.ProcessId;
     }
 
     /// <summary>
-    /// Unpacks a verified zip beside <paramref name="oldDir"/> as v&lt;version&gt;, carries the player's data over
-    /// and retargets shortcuts. Any failure before the end puts everything back: the current install keeps working.
+    /// Updates <paramref name="installDir"/> in place from a verified zip. Each file the release ships replaces
+    /// the installed copy (which is moved into a hidden backup folder inside the install; Windows lets a running
+    /// launcher's own files be moved), and files the previous release shipped but this one does not are moved
+    /// there too. Nothing else is touched: the folder keeps its name and every save, setting, ROM, soundtrack and
+    /// shortcut stays exactly where it was, so no path anywhere has to change. Any failure before the end puts
+    /// every file back. The backup folder is deleted on the new build's first start.
     /// </summary>
-    public static InstallResult Install(string oldDir, UpdateRelease release, string zipPath, string workDir, InstallOptions? options = null, IProgress<UpdateProgress>? progress = null, CancellationToken cancel = default)
+    public static InstallResult Install(string installDir, UpdateRelease release, string zipPath, string workDir, InstallOptions? options = null, IProgress<UpdateProgress>? progress = null, CancellationToken cancel = default)
     {
-        RefuseWhenManaged(oldDir);
+        RefuseWhenManaged(installDir);
         options ??= new();
-        oldDir = Path.GetFullPath(oldDir).TrimEnd(Path.DirectorySeparatorChar);
-        var parent = Path.GetDirectoryName(oldDir) ?? throw new UpdateException("The game cannot be updated from a drive's root folder.");
-        var target = Path.Combine(parent, release.FolderName);
-        if (string.Equals(target, oldDir, StringComparison.OrdinalIgnoreCase)) throw new UpdateException("This build is already installed here.");
-        if (Directory.Exists(target) || File.Exists(target))
-            throw new UpdateException($"A folder named {release.FolderName} already exists next to this install. Rename or remove it, then try again.");
-        if (IsGameRunning(oldDir)) throw new UpdateException("Close the game first. It must not be running while it is updated.");
-        if (!Path.GetFullPath(workDir).StartsWith(parent + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new UpdateException("Internal error: the update folder must sit beside the install.");
+        var dir = Path.GetFullPath(installDir).TrimEnd(Path.DirectorySeparatorChar);
+        if (IsGameRunning(dir)) throw new UpdateException("Close the game first. It must not be running while it is updated.");
+        if (!Path.GetFullPath(workDir).StartsWith(dir + Path.DirectorySeparatorChar, StringComparison.OrdinalIgnoreCase)) throw new UpdateException("Internal error: the update folder must sit inside the install.");
 
         progress?.Report(new("Unpacking", 0, 1));
         var extract = Path.Combine(workDir, "extract");
         var files = ExtractVerified(zipPath, extract, release.TopFolder);
-        var package = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
         var staged = Path.Combine(extract, release.TopFolder);
-        File.WriteAllText(Path.Combine(staged, ManifestName), JsonSerializer.Serialize(new PackageManifest(release.Version.ToString(), files.ToList()), Json), new UTF8Encoding(false));
-        var plan = PlanCarryOver(oldDir, package);
-        long need = plan.Files.Sum(f => new FileInfo(Path.Combine(oldDir, f)).Length) + (32L << 20);
-        try { if (new DriveInfo(parent).AvailableFreeSpace < need) throw new UpdateException("There is not enough free disk space to copy your saves and settings."); }
-        catch (ArgumentException) { }
+        var package = new HashSet<string>(files, StringComparer.OrdinalIgnoreCase);
+        foreach (var rel in files) {
+            if (IsPlayerPath(rel)) throw new UpdateException($"The package would overwrite your {rel}. It was refused.");
+            var existing = new FileInfo(Path.Combine(dir, rel));
+            if (Directory.Exists(existing.FullName) || (existing.Exists && (existing.Attributes & FileAttributes.ReparsePoint) != 0))
+                throw new UpdateException($"{rel} in your game folder is not a plain file, so the update cannot replace it. Nothing was changed.");
+        }
+        var oldPackage = ReadManifest(dir);
+        var obsolete = oldPackage.Where(rel => !package.Contains(rel) && !IsPlayerPath(rel) && rel is not (ManifestName or MarkerName)
+            && File.Exists(Path.Combine(dir, rel)) && (File.GetAttributes(Path.Combine(dir, rel)) & FileAttributes.ReparsePoint) == 0)
+            .OrderBy(rel => rel, StringComparer.OrdinalIgnoreCase).ToList();
         cancel.ThrowIfCancellationRequested();
 
-        var moved = new List<string>(); bool created = false;
+        var backupName = OldPrefix + Guid.NewGuid().ToString("N")[..8];
+        var backup = Path.Combine(dir, backupName);
+        var replaced = new List<(string Rel, bool Had)>(); var removed = new List<string>(); var madeDirs = new List<string>();
+        bool manifestTouched = false, manifestSaved = false, markerWritten = false;
+        void MakeParent(string path) {
+            var missing = new Stack<string>();
+            for (var d = Path.GetDirectoryName(path); d != null && !Directory.Exists(d); d = Path.GetDirectoryName(d)) missing.Push(d);
+            foreach (var d in missing) { Directory.CreateDirectory(d); madeDirs.Add(d); }
+        }
         try {
-            Directory.Move(staged, target); created = true;
+            Directory.CreateDirectory(backup);
             int done = 0;
-            foreach (var rel in plan.Files) {
+            foreach (var rel in files) {
                 cancel.ThrowIfCancellationRequested();
-                options.Step?.Invoke("copy:" + rel);
-                var source = Path.Combine(oldDir, rel); var destination = Path.Combine(target, rel);
-                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                if (plan.Rewrite.Contains(rel)) {
-                    var bytes = RewriteText(File.ReadAllBytes(source), oldDir, target, rel.Equals("mods/preloaded/state.toml", StringComparison.OrdinalIgnoreCase));
-                    using (var output = new FileStream(destination, FileMode.CreateNew, FileAccess.Write, FileShare.None)) { output.Write(bytes); output.Flush(true); }
-                    File.SetLastWriteTimeUtc(destination, File.GetLastWriteTimeUtc(source));
-                } else File.Copy(source, destination, false);
-                progress?.Report(new("Copying your saves and settings", ++done, plan.Files.Count));
+                options.Step?.Invoke("replace:" + rel);
+                var target = Path.Combine(dir, rel);
+                MakeParent(target);
+                var had = File.Exists(target);
+                if (had) { var keep = Path.Combine(backup, rel); Directory.CreateDirectory(Path.GetDirectoryName(keep)!); File.Move(target, keep); }
+                replaced.Add((rel, had));
+                File.Move(Path.Combine(staged, rel), target);
+                progress?.Report(new("Updating program files", ++done, files.Count));
             }
+            foreach (var rel in obsolete) {
+                cancel.ThrowIfCancellationRequested();
+                options.Step?.Invoke("remove:" + rel);
+                var keep = Path.Combine(backup, rel); Directory.CreateDirectory(Path.GetDirectoryName(keep)!);
+                File.Move(Path.Combine(dir, rel), keep);
+                removed.Add(rel);
+            }
+            options.Step?.Invoke("manifest");
+            var manifest = Path.Combine(dir, ManifestName);
+            manifestTouched = true;
+            if (File.Exists(manifest)) { File.Move(manifest, Path.Combine(backup, ManifestName)); manifestSaved = true; }
+            File.WriteAllText(manifest, JsonSerializer.Serialize(new PackageManifest(release.Version.ToString(), files.ToList()), Json), new UTF8Encoding(false));
             options.Step?.Invoke("marker");
-            File.WriteAllText(Path.Combine(target, MarkerName), JsonSerializer.Serialize(
-                new Marker(oldDir, CurrentVersion(oldDir)?.ToString() ?? "", release.Version.ToString(), options.LauncherProcess, plan.Files.Concat(plan.MoveEntries).ToList()), Json), new UTF8Encoding(false));
-            // Large folders last, by rename on the same drive: instant, and reversible.
-            foreach (var rel in plan.MoveEntries) {
-                cancel.ThrowIfCancellationRequested();
-                options.Step?.Invoke("move:" + rel);
-                var source = Path.Combine(oldDir, rel); var destination = Path.Combine(target, rel);
-                Directory.CreateDirectory(Path.GetDirectoryName(destination)!);
-                if (Directory.Exists(source)) Directory.Move(source, destination); else File.Move(source, destination);
-                moved.Add(rel);
-                options.Step?.Invoke("moved:" + rel);
-                progress?.Report(new("Moving " + rel, moved.Count, plan.MoveEntries.Count));
-            }
+            File.WriteAllText(Path.Combine(dir, MarkerName), JsonSerializer.Serialize(
+                new Marker(dir, CurrentVersion(dir)?.ToString() ?? "", release.Version.ToString(), options.LauncherProcess, new(), backupName), Json), new UTF8Encoding(false));
+            markerWritten = true;
         } catch (Exception error) {
             var problems = new List<string>();
-            for (int i = moved.Count - 1; i >= 0; i--) {
-                try {
-                    var from = Path.Combine(target, moved[i]); var back = Path.Combine(oldDir, moved[i]);
-                    if (Directory.Exists(from)) Directory.Move(from, back); else File.Move(from, back);
-                } catch (Exception undo) { problems.Add($"{moved[i]} is still in {target} ({undo.Message})"); }
+            void Undo(string what, Action action) { try { action(); } catch (Exception undo) { problems.Add($"{what} ({undo.Message})"); } }
+            if (markerWritten) Undo("remove the update note", () => File.Delete(Path.Combine(dir, MarkerName)));
+            if (manifestTouched) Undo("restore the package list", () => {
+                var manifest = Path.Combine(dir, ManifestName);
+                if (File.Exists(manifest)) File.Delete(manifest);
+                if (manifestSaved) File.Move(Path.Combine(backup, ManifestName), manifest);
+            });
+            for (int i = removed.Count - 1; i >= 0; i--) { var rel = removed[i]; Undo($"put back {rel}", () => File.Move(Path.Combine(backup, rel), Path.Combine(dir, rel))); }
+            for (int i = replaced.Count - 1; i >= 0; i--) {
+                var (rel, had) = replaced[i]; var target = Path.Combine(dir, rel);
+                Undo($"put back {rel}", () => {
+                    if (File.Exists(target)) File.Delete(target);
+                    if (had) File.Move(Path.Combine(backup, rel), target);
+                });
             }
-            if (created && problems.Count == 0) { try { DeleteTree(target); } catch (Exception undo) { problems.Add($"remove {target} by hand ({undo.Message})"); } }
+            for (int i = madeDirs.Count - 1; i >= 0; i--) { var d = madeDirs[i]; try { if (Directory.Exists(d) && !Directory.EnumerateFileSystemEntries(d).Any()) Directory.Delete(d); } catch (Exception) { } }
+            if (problems.Count == 0) { try { DeleteTree(backup); } catch (Exception) { /* swept on the next start */ } }
             if (error is OperationCanceledException && problems.Count == 0) throw;
             var why = error is UpdateException ? error.Message : error.Message.TrimEnd('.') + ".";
             throw new UpdateException(problems.Count == 0
                 ? $"The update could not be installed: {why} Your current install was left exactly as it was."
-                : $"The update failed ({why}) and could not be fully undone: {string.Join("; ", problems)}.", error);
+                : $"The update failed ({why}) and could not be fully undone: {string.Join("; ", problems)}. The previous files are in {backup}.", error);
         }
-
-        var warnings = new List<string>(); var shortcuts = new List<string>();
-        try { shortcuts.AddRange(RetargetShortcuts(oldDir, target, options.ShortcutDirectories ?? ShortcutDirectories())); }
-        catch (Exception error) { warnings.Add("Shortcuts could not be updated: " + error.Message); }
-        return new(target, plan.Files.Count, moved, shortcuts, warnings);
+        return new(dir, files.Count, removed, Array.Empty<string>());
     }
 
-    /// <summary>Holds the update lock, works in a folder beside the install, and always cleans that folder up.</summary>
-    public static async Task<InstallResult> DownloadAndInstallAsync(string oldDir, UpdateRelease release, IProgress<UpdateProgress>? progress = null, InstallOptions? options = null, HttpClient? client = null, CancellationToken cancel = default)
+    /// <summary>Holds the update lock, works in a hidden folder inside the install, and always cleans that folder up.</summary>
+    public static async Task<InstallResult> DownloadAndInstallAsync(string installDir, UpdateRelease release, IProgress<UpdateProgress>? progress = null, InstallOptions? options = null, HttpClient? client = null, CancellationToken cancel = default)
     {
-        RefuseWhenManaged(oldDir);
-        oldDir = Path.GetFullPath(oldDir).TrimEnd(Path.DirectorySeparatorChar);
-        if (!IsInstalledRelease(oldDir)) throw new UpdateException("This launcher is not running from an installed release folder, so it cannot update itself.");
-        var parent = Path.GetDirectoryName(oldDir) ?? throw new UpdateException("The game cannot be updated from a drive's root folder.");
-        if (IsGameRunning(oldDir)) throw new UpdateException("Close the game first. It must not be running while it is updated.");
+        RefuseWhenManaged(installDir);
+        var dir = Path.GetFullPath(installDir).TrimEnd(Path.DirectorySeparatorChar);
+        if (!IsInstalledRelease(dir)) throw new UpdateException("This launcher is not running from an installed release folder, so it cannot update itself.");
+        if (IsGameRunning(dir)) throw new UpdateException("Close the game first. It must not be running while it is updated.");
         FileStream gate;
-        try { gate = new FileStream(Path.Combine(parent, LockName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
-        catch (UnauthorizedAccessException) { throw new UpdateException($"The launcher cannot write to {parent}. Move the game folder somewhere you own (for example your Games folder) to use updates. Administrator rights are never needed."); }
+        try { gate = new FileStream(Path.Combine(dir, LockName), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None, 1, FileOptions.DeleteOnClose); }
+        catch (UnauthorizedAccessException) { throw new UpdateException($"The launcher cannot write to {dir}. Move the game folder somewhere you own (for example your Games folder) to use updates. Administrator rights are never needed."); }
         catch (IOException) { throw new UpdateException("Another update is already running."); }
-        var work = Path.Combine(parent, WorkPrefix + Guid.NewGuid().ToString("N")[..8]);
+        var work = Path.Combine(dir, WorkPrefix + Guid.NewGuid().ToString("N")[..8]);
         try {
             Directory.CreateDirectory(work);
             var zip = Path.Combine(work, release.Zip.Name);
             await DownloadAsync(release, zip, progress, client, cancel).ConfigureAwait(false);
-            return await Task.Run(() => Install(oldDir, release, zip, work, options, progress, cancel), cancel).ConfigureAwait(false);
+            return await Task.Run(() => Install(dir, release, zip, work, options, progress, cancel), cancel).ConfigureAwait(false);
         } finally {
             try { if (Directory.Exists(work)) DeleteTree(work); } catch (Exception) { }
             gate.Dispose();
@@ -591,6 +549,8 @@ public static class UpdateService
         try { marker = JsonSerializer.Deserialize<Marker>(File.ReadAllText(markerPath)); }
         catch (JsonException) { marker = null; }
         if (marker == null || string.IsNullOrWhiteSpace(marker.From)) { TryDelete(markerPath); return new("none", null, Array.Empty<string>(), ""); }
+        if (marker.Backup != null) return FinishInPlace(newDir, markerPath, marker, wait ?? TimeSpan.FromSeconds(20));
+        // Below: a side-by-side update made by a launcher from 0.4.2 or older.
         var oldDir = Path.GetFullPath(marker.From).TrimEnd(Path.DirectorySeparatorChar);
         if (!string.Equals(Path.GetDirectoryName(oldDir), Path.GetDirectoryName(newDir), StringComparison.OrdinalIgnoreCase) || string.Equals(oldDir, newDir, StringComparison.OrdinalIgnoreCase)) {
             TryDelete(markerPath); return new("refused", oldDir, Array.Empty<string>(), "The previous folder is not beside this one, so it was left alone.");
@@ -630,6 +590,43 @@ public static class UpdateService
         return new("removed", oldDir, Array.Empty<string>(), $"The previous folder {Path.GetFileName(oldDir)} was removed.");
     }
 
+    /// <summary>
+    /// First start after an in-place update: once the launcher that installed it has exited, delete the hidden
+    /// folders holding the replaced files (this update's and any earlier leftovers). Until that succeeds the note
+    /// stays, so a busy file is simply tried again next start. Nothing outside those folders is touched.
+    /// </summary>
+    private static FinishResult FinishInPlace(string dir, string markerPath, Marker marker, TimeSpan wait)
+    {
+        if (!string.Equals(Path.GetFullPath(marker.From).TrimEnd(Path.DirectorySeparatorChar), dir, StringComparison.OrdinalIgnoreCase)
+            || marker.Backup!.Contains('/') || marker.Backup.Contains('\\') || !marker.Backup.StartsWith(OldPrefix, StringComparison.Ordinal)) {
+            TryDelete(markerPath); return new("refused", dir, Array.Empty<string>(), "The update note did not match this folder, so nothing was removed.");
+        }
+        WaitForLauncherExit(marker.LauncherProcess, wait);
+        var leftovers = Directory.EnumerateDirectories(dir).Where(d => {
+            var name = Path.GetFileName(d);
+            return name.StartsWith(OldPrefix, StringComparison.Ordinal) || name.StartsWith(WorkPrefix, StringComparison.Ordinal);
+        }).ToList();
+        var busy = new List<string>();
+        foreach (var folder in leftovers) {
+            try { DeleteTree(folder); }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { busy.Add(Path.GetFileName(folder)); }
+        }
+        if (busy.Count > 0) return new("busy", dir, busy, "Some replaced files were still in use; they are removed the next time the launcher starts.");
+        TryDelete(markerPath);
+        return new("updated", dir, Array.Empty<string>(), "");
+    }
+
+    /// <summary>Waits for the launcher that ran the update (same program name) to exit, so its replaced files can be deleted.</summary>
+    private static void WaitForLauncherExit(int pid, TimeSpan wait)
+    {
+        if (pid <= 0 || pid == Environment.ProcessId) return;
+        try {
+            using var process = Process.GetProcessById(pid);
+            if (string.Equals(process.ProcessName, Path.GetFileNameWithoutExtension(LauncherName), StringComparison.OrdinalIgnoreCase))
+                process.WaitForExit((int)wait.TotalMilliseconds);
+        } catch (ArgumentException) { } catch (InvalidOperationException) { }
+    }
+
     private static HashSet<string> ReadManifest(string dir)
     {
         try {
@@ -666,31 +663,6 @@ public static class UpdateService
     }
 
     // ---------- shortcuts ----------
-
-    public static IReadOnlyList<string> ShortcutDirectories()
-    {
-        var custom = Environment.GetEnvironmentVariable(ShortcutVariable);
-        if (custom != null) return custom.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
-        return new[] { Environment.GetFolderPath(Environment.SpecialFolder.DesktopDirectory), Environment.GetFolderPath(Environment.SpecialFolder.Programs) }
-            .Where(d => d.Length > 0).ToArray();
-    }
-
-    /// <summary>Points the player's own .lnk files (target, start-in folder, icon) from the old folder to the new one.</summary>
-    public static IReadOnlyList<string> RetargetShortcuts(string oldDir, string newDir, IEnumerable<string> directories)
-    {
-        var changed = new List<string>();
-        if (!OperatingSystem.IsWindows()) return changed;
-        foreach (var dir in directories.Where(Directory.Exists)) {
-            IEnumerable<string> links;
-            try { links = Directory.EnumerateFiles(dir, "*.lnk", new EnumerationOptions { RecurseSubdirectories = true, MaxRecursionDepth = 3, IgnoreInaccessible = true, AttributesToSkip = FileAttributes.ReparsePoint }); }
-            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { continue; }
-            foreach (var link in links) {
-                try { if (Shortcut.Retarget(link, oldDir, newDir)) changed.Add(link); }
-                catch (Exception error) when (error is COMException or IOException or UnauthorizedAccessException or InvalidCastException) { }
-            }
-        }
-        return changed;
-    }
 
     [System.Runtime.Versioning.SupportedOSPlatform("windows")]
     internal static class Shortcut
@@ -733,23 +705,6 @@ public static class UpdateService
                 var a = new StringBuilder(1024); var b = new StringBuilder(1024); var c = new StringBuilder(1024);
                 shell.GetPath(a, a.Capacity, IntPtr.Zero, SLGP_RAWPATH); shell.GetWorkingDirectory(b, b.Capacity); shell.GetIconLocation(c, c.Capacity, out _);
                 return (a.ToString(), b.ToString(), c.ToString());
-            } finally { Marshal.FinalReleaseComObject(shell); }
-        }
-        public static bool Retarget(string link, string oldDir, string newDir)
-        {
-            var shell = (IShellLinkW)new ShellLink();
-            try {
-                ((IPersistFile)shell).Load(link, STGM_READ);
-                var path = new StringBuilder(1024); var work = new StringBuilder(1024); var icon = new StringBuilder(1024);
-                shell.GetPath(path, path.Capacity, IntPtr.Zero, SLGP_RAWPATH); shell.GetWorkingDirectory(work, work.Capacity); shell.GetIconLocation(icon, icon.Capacity, out var index);
-                bool Inside(string p) => p.Length > 0 && (string.Equals(p.TrimEnd('\\'), oldDir, StringComparison.OrdinalIgnoreCase) || UpdateService.Retarget(Environment.ExpandEnvironmentVariables(p), oldDir, newDir) != null);
-                string Move(string p) { var e = Environment.ExpandEnvironmentVariables(p); return string.Equals(e.TrimEnd('\\'), oldDir, StringComparison.OrdinalIgnoreCase) ? newDir : UpdateService.Retarget(e, oldDir, newDir)!; }
-                if (!Inside(path.ToString())) return false;
-                shell.SetPath(Move(path.ToString()));
-                if (Inside(work.ToString())) shell.SetWorkingDirectory(Move(work.ToString()));
-                if (Inside(icon.ToString())) shell.SetIconLocation(Move(icon.ToString()), index);
-                ((IPersistFile)shell).Save(link, true);
-                return true;
             } finally { Marshal.FinalReleaseComObject(shell); }
         }
     }

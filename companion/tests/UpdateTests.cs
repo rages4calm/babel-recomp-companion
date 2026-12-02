@@ -40,10 +40,11 @@ internal static class UpdateTests
             Picking();
             Policy();
             await Zips(root);
-            CarryOver(root);
+            InPlace(root);
+            Obsolete(root);
             Rollback(root);
-            Removal(root);
-            ManifestCarry(root);
+            Refusals(root);
+            LegacyFinish(root);
             Shortcuts(root);
             await RecompLauncherManaged(root);
             await Network(root);
@@ -95,7 +96,7 @@ internal static class UpdateTests
         Check(latest.Version.ToString() == "0.2.0-beta.21", "newest with a Windows zip wins; drafts, other platforms and odd tags ignored");
         Check(latest.Zip.Sha256 == Hash && latest.Zip.Size == 10901781, "digest and size read");
         Check(latest.ChecksumFile?.Name == Zip("0.2.0-beta.21") + ".sha256", ".sha256 asset paired");
-        Check(latest.TopFolder == "babel-recomp-0.2.0-beta.21-windows-x86_64" && latest.FolderName == "v0.2.0-beta.21", "folder names");
+        Check(latest.TopFolder == "babel-recomp-0.2.0-beta.21-windows-x86_64", "zip top folder");
         Check(latest.Notes == "What's new\r\n\r\nBold fix, see the issue.\r\n- item code", "release notes as plain text: " + latest.Notes);
         Check(UpdateService.PickLatest("[]") == null, "empty feed");
         Check(new UpdateCheck(V("0.2.0-beta.21"), latest).IsNewer == false && new UpdateCheck(V("0.2.0-beta.20"), latest).IsNewer, "compare with running build");
@@ -173,87 +174,112 @@ internal static class UpdateTests
         Check(files.Count == NewPackage.Count && File.ReadAllText(Path.Combine(dir, "good", top, "mods/preloaded/catalog.toml")) == "catalog v2", "valid package extracts");
     }
 
-    // ---------- install ----------
+    // ---------- install (in place) ----------
 
-    private sealed record Fixture(string Parent, string Old, string Zip, UpdateRelease Release, string Work, string Shortcuts);
+    private sealed record Fixture(string Parent, string Old, string Zip, UpdateRelease Release, string Work);
     private static readonly byte[] Bom = { 239, 187, 191 };
+    private static readonly string[] PackageNames = { "babel-recomp.exe", "illusion-of-gaia.Companion.exe", "illusion-of-gaia.Companion.dll", "README.md", "mods/preloaded/catalog.toml" };
 
-    private static Fixture MakeInstall(string root, string name, Dictionary<string, string>? oldPackageFiles = null)
+    /// <summary>A player's install in a folder of their own naming, with every kind of player data.</summary>
+    private static Fixture MakeInstall(string root, string name, Dictionary<string, string>? oldPackageFiles = null, Dictionary<string, string>? newPackage = null)
     {
-        var parent = Path.Combine(root, name, "Illusion of Gaia Companion"); var old = Path.Combine(parent, "v0.2.0-beta.21");
+        var parent = Path.Combine(root, name, "Games"); var old = Path.Combine(parent, "Illusion of Gaia");
         Directory.CreateDirectory(old);
         void Put(string rel, string text) { var p = Path.Combine(old, rel); Directory.CreateDirectory(Path.GetDirectoryName(p)!); File.WriteAllText(p, text); }
         void PutBytes(string rel, byte[] bytes) { var p = Path.Combine(old, rel); Directory.CreateDirectory(Path.GetDirectoryName(p)!); File.WriteAllBytes(p, bytes); }
         foreach (var pair in oldPackageFiles ?? new() { ["babel-recomp.exe"] = "engine v1", ["illusion-of-gaia.Companion.exe"] = "launcher v1", ["illusion-of-gaia.Companion.dll"] = "dll v1",
                      ["README.md"] = "old readme", ["mods/preloaded/catalog.toml"] = "catalog v1" }) Put(pair.Key, pair.Value);
-        // Every kind of player data.
-        Put("retroachievements.token", "player\ntoken\n");   // the RetroAchievements sign-in
+        Put("retroachievements.token", "player\ntoken\n");
         Put("UserData/Companion/updates.json", "{\"CheckOnStart\":false}");
         PutBytes("saves/save.srm", Enumerable.Range(0, 8192).Select(i => (byte)i).ToArray());
         Put("saves/states/slot1.state", "state");
         Put("msu1/companion-packs/jud6ment/gaia-1.pcm", "MSU1 track");
-        Put("msu1/companion-packs/jud6ment/receipt.json", "{}");
         Put("screenshots/shot-001.png", "png");
         Put("diagnostics/marks.json", "[]");
         Put("logs/run.log", "log");
         var escaped = old.Replace("\\", "\\\\");
         Put("config.ini", $"[Graphics]\r\nWidescreen = 1\r\n[Paths]\r\nMsu = {old}\\msu1\r\n");
         Put("keybinds.ini", "[Keys]\nA = X\n");
-        Put("rom.cfg", Path.Combine(old, "Illusion of Gaia (USA).sfc") + "\n");
+        Put("rom.cfg", Path.Combine(old, "_rom", "Illusion of Gaia (USA).sfc") + "\n");
         PutBytes("gaia-launcher.ico", new byte[] { 0, 0, 1, 0 });
         PutBytes("mods/preloaded/state.toml", Bom.Concat(Encoding.UTF8.GetBytes($"format_version = 1\n[[resource]]\npackage_id = \"iog.enhancements\"\npath = \"{escaped}\\\\msu1\\\\companion-packs\\\\jud6ment\"\n")).ToArray());
-        PutBytes("Illusion of Gaia (USA).sfc", new byte[2048]);
+        PutBytes("_rom/Illusion of Gaia (USA).sfc", new byte[2048]);   // the player's own ROM folder, as in issue 11
         Put("my notes.txt", "player's own file");
         Put("mods/custom/thing.toml", "custom mod");
         var zips = Path.Combine(root, name, "zips"); Directory.CreateDirectory(zips);
-        var zip = PackageZip(zips, "0.2.0-beta.22");
-        var work = Path.Combine(parent, ".companion-update-test"); Directory.CreateDirectory(work);
-        var shortcuts = Path.Combine(root, name, "Desktop"); Directory.CreateDirectory(shortcuts);
-        return new(parent, old, zip, ReleaseFor("0.2.0-beta.22", "https://github.com/x/y.zip", null), work, shortcuts);
+        var zip = PackageZip(zips, "0.2.0-beta.22", newPackage);
+        var work = Path.Combine(old, ".companion-update-test"); Directory.CreateDirectory(work);
+        return new(parent, old, zip, ReleaseFor("0.2.0-beta.22", "https://github.com/x/y.zip", null), work);
     }
     private static Dictionary<string, string> Snapshot(string dir) =>
-        Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories).ToDictionary(
-            f => Path.GetRelativePath(dir, f), f => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))), StringComparer.OrdinalIgnoreCase);
+        Directory.EnumerateFiles(dir, "*", SearchOption.AllDirectories)
+            .Where(f => !Path.GetRelativePath(dir, f).StartsWith(".companion-update-", StringComparison.OrdinalIgnoreCase)
+                     && !Path.GetRelativePath(dir, f).StartsWith(".companion-old-", StringComparison.OrdinalIgnoreCase))
+            .ToDictionary(f => Path.GetRelativePath(dir, f), f => Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(f))), StringComparer.OrdinalIgnoreCase);
     private static bool SameTree(Dictionary<string, string> a, Dictionary<string, string> b) => a.Count == b.Count && a.All(p => b.TryGetValue(p.Key, out var v) && v == p.Value);
+    private static IEnumerable<string> Hidden(string dir, string prefix) => Directory.EnumerateFileSystemEntries(dir).Where(e => Path.GetFileName(e).StartsWith(prefix, StringComparison.OrdinalIgnoreCase));
 
-    private static void CarryOver(string root)
+    private static void InPlace(string root)
     {
-        var f = MakeInstall(root, "carry");
+        var f = MakeInstall(root, "inplace");
         var before = Snapshot(f.Old);
-        var result = UpdateService.Install(f.Old, f.Release, f.Zip, f.Work, new() { ShortcutDirectories = new[] { f.Shortcuts } });
-        var n = result.NewDirectory;
-        Check(n == Path.Combine(f.Parent, "v0.2.0-beta.22"), "sibling folder named v<version>");
-        string R(string rel) => File.ReadAllText(Path.Combine(n, rel));
-        Check(R("babel-recomp.exe") == "engine v2" && R("README.md") == "new readme" && R("mods/preloaded/catalog.toml") == "catalog v2", "new package files win");
-        foreach (var rel in new[] { "retroachievements.token", "UserData/Companion/updates.json", "saves/save.srm", "saves/states/slot1.state",
-                     "screenshots/shot-001.png", "diagnostics/marks.json", "logs/run.log", "keybinds.ini", "gaia-launcher.ico",
-                     "Illusion of Gaia (USA).sfc", "my notes.txt", "mods/custom/thing.toml" })
-            Check(File.Exists(Path.Combine(n, rel)) && before[rel.Replace('/', '\\')] == Convert.ToHexString(SHA256.HashData(File.ReadAllBytes(Path.Combine(n, rel)))), "carried exactly: " + rel);
-        Check(File.Exists(Path.Combine(n, "msu1/companion-packs/jud6ment/gaia-1.pcm")) && !Directory.Exists(Path.Combine(f.Old, "msu1")), "msu1 moved, not copied");
-        Check(result.MovedFolders.SequenceEqual(new[] { "msu1" }), "moved list");
-        var state = File.ReadAllBytes(Path.Combine(n, "mods/preloaded/state.toml"));
-        Check(!state.AsSpan().StartsWith(Bom), "state.toml written without a BOM");
-        var stateText = Encoding.UTF8.GetString(state);
-        Check(stateText.Contains(n.Replace("\\", "\\\\") + "\\\\msu1") && !stateText.Contains(f.Old.Replace("\\", "\\\\")), "soundtrack path in state.toml points at the new folder");
-        Check(R("config.ini").Contains($"Msu = {n}\\msu1\r\n") && R("config.ini").StartsWith("[Graphics]\r\nWidescreen = 1\r\n"), "config.ini carried with paths retargeted and CRLF kept");
-        Check(R("rom.cfg") == Path.Combine(n, "Illusion of Gaia (USA).sfc") + "\n", "rom.cfg follows the ROM it pointed at");
-        Check(File.Exists(Path.Combine(n, UpdateService.MarkerName)) && File.Exists(Path.Combine(n, UpdateService.ManifestName)), "marker and package manifest written");
-        Check(File.ReadAllText(Path.Combine(f.Old, "config.ini")).Contains(f.Old), "old install untouched apart from the moved folder");
-        Check(UpdateService.Retarget(Path.Combine(f.Old, "babel-recomp.exe"), f.Old, n) == Path.Combine(n, "babel-recomp.exe")
-              && UpdateService.Retarget(Path.Combine(f.Parent, "elsewhere", "rom.sfc"), f.Old, n) == null
-              && UpdateService.Retarget(f.Old + "-other\\babel-recomp.exe", f.Old, n) == null, "launcher preference paths retarget only inside the old folder");
-        Refused(() => UpdateService.Install(f.Old, f.Release, f.Zip, Path.Combine(f.Parent, ".companion-update-again"), new() { ShortcutDirectories = Array.Empty<string>() }),
-            "existing target folder refused", "already exists").Wait();
+        var result = UpdateService.Install(f.Old, f.Release, f.Zip, f.Work);
+        Check(result.NewDirectory == f.Old, "updated in the same folder");
+        Check(Directory.EnumerateFileSystemEntries(f.Parent).SequenceEqual(new[] { f.Old }), "no new folder beside the install; its name is kept");
+        string R(string rel) => File.ReadAllText(Path.Combine(f.Old, rel));
+        Check(R("babel-recomp.exe") == "engine v2" && R("illusion-of-gaia.Companion.exe") == "launcher v2" && R("README.md") == "new readme"
+              && R("mods/preloaded/catalog.toml") == "catalog v2" && R("docs/MSU1.md") == "guide", "every package file replaced or added");
+        Check(result.FilesReplaced == NewPackage.Count && result.Removed.Count == 0, "result counts");
+        var after = Snapshot(f.Old);
+        foreach (var (rel, hash) in before.Where(p => !PackageNames.Contains(p.Key.Replace('\\', '/'))))
+            Check(after.TryGetValue(rel, out var now) && now == hash, "player file untouched, byte for byte: " + rel);
+        Check(R("config.ini").Contains($"Msu = {f.Old}\\msu1\r\n") && R("rom.cfg").StartsWith(Path.Combine(f.Old, "_rom")), "saved paths still valid: nothing had to be rewritten");
+        Check(File.ReadAllBytes(Path.Combine(f.Old, "mods/preloaded/state.toml")).AsSpan().StartsWith(Bom), "state.toml not rewritten");
+        Check(File.Exists(Path.Combine(f.Old, UpdateService.MarkerName)) && File.Exists(Path.Combine(f.Old, UpdateService.ManifestName)), "marker and package list written");
+        var backup = Hidden(f.Old, ".companion-old-").Single();
+        Check(File.ReadAllText(Path.Combine(backup, "babel-recomp.exe")) == "engine v1" && !File.Exists(Path.Combine(backup, "saves", "save.srm")), "replaced files kept aside, nothing of the player's");
+        Check(UpdateService.PendingSource(f.Old) == f.Old, "the note names this folder");
+
+        var done = UpdateService.FinishPending(f.Old, TimeSpan.Zero);
+        Check(done.State == "updated", "first start finishes the update: " + done.State + " " + done.Message);
+        Check(!Hidden(f.Old, ".companion-old-").Any() && !File.Exists(Path.Combine(f.Old, UpdateService.MarkerName)), "replaced files and note removed");
+        Check(UpdateService.FinishPending(f.Old, TimeSpan.Zero).State == "none", "later starts do nothing");
+        var finished = Snapshot(f.Old);
+        Check(finished.Count == after.Count - 1 && finished.All(p => after.TryGetValue(p.Key, out var v) && v == p.Value), "finishing touches nothing else");
+    }
+
+    private static void Obsolete(string root)
+    {
+        // An install that knows its package: a file the old release shipped and the new one dropped goes;
+        // a package list that names a player's file never makes the updater touch it.
+        var f = MakeInstall(root, "obsolete", new() { ["babel-recomp.exe"] = "engine v1", ["illusion-of-gaia.Companion.exe"] = "launcher v1",
+            ["illusion-of-gaia.Companion.dll"] = "dll v1", ["README.md"] = "old readme", ["dropped.dll"] = "old package only" });
+        File.WriteAllText(Path.Combine(f.Old, UpdateService.ManifestName), JsonSerializer.Serialize(new { Version = "0.2.0-beta.21",
+            Files = new[] { "babel-recomp.exe", "illusion-of-gaia.Companion.exe", "illusion-of-gaia.Companion.dll", "README.md", "dropped.dll", "saves/save.srm", "config.ini" } }));
+        var save = File.ReadAllBytes(Path.Combine(f.Old, "saves/save.srm"));
+        var result = UpdateService.Install(f.Old, f.Release, f.Zip, f.Work);
+        Check(!File.Exists(Path.Combine(f.Old, "dropped.dll")) && result.Removed.SequenceEqual(new[] { "dropped.dll" }), "file the new release dropped is removed");
+        Check(File.ReadAllBytes(Path.Combine(f.Old, "saves/save.srm")).SequenceEqual(save) && File.Exists(Path.Combine(f.Old, "config.ini")), "player files listed in a package list are never removed");
+        Check(File.Exists(Path.Combine(f.Old, "my notes.txt")), "unknown player file kept");
+
+        // Without a package list an unknown file is the player's and stays.
+        var g = MakeInstall(root, "no-manifest", new() { ["babel-recomp.exe"] = "e", ["illusion-of-gaia.Companion.exe"] = "l", ["illusion-of-gaia.Companion.dll"] = "d", ["dropped.dll"] = "?" });
+        UpdateService.Install(g.Old, g.Release, g.Zip, g.Work);
+        Check(File.Exists(Path.Combine(g.Old, "dropped.dll")), "unknown file kept when the old package list is not known");
     }
 
     private static void Rollback(string root)
     {
-        foreach (var step in new[] { "copy:saves/save.srm", "marker", "move:msu1", "moved:msu1", "cancel" }) {
-            var f = MakeInstall(root, "rollback-" + step.Replace(':', '-').Replace('/', '-'));
+        foreach (var step in new[] { "replace:babel-recomp.exe", "replace:docs/MSU1.md", "remove:dropped.dll", "manifest", "marker", "cancel" }) {
+            var f = MakeInstall(root, "rollback-" + step.Replace(':', '-').Replace('/', '-'), new() { ["babel-recomp.exe"] = "engine v1",
+                ["illusion-of-gaia.Companion.exe"] = "launcher v1", ["illusion-of-gaia.Companion.dll"] = "dll v1", ["README.md"] = "old readme", ["dropped.dll"] = "old" });
+            File.WriteAllText(Path.Combine(f.Old, UpdateService.ManifestName), JsonSerializer.Serialize(new { Version = "0.2.0-beta.21",
+                Files = new[] { "babel-recomp.exe", "illusion-of-gaia.Companion.exe", "illusion-of-gaia.Companion.dll", "README.md", "dropped.dll" } }));
             var before = Snapshot(f.Old);
             using var cancel = new CancellationTokenSource();
-            var options = new UpdateService.InstallOptions { ShortcutDirectories = Array.Empty<string>(), Step = s => {
-                if (step == "cancel" && s == "marker") cancel.Cancel();
+            var options = new UpdateService.InstallOptions { Step = s => {
+                if (step == "cancel" && s == "manifest") cancel.Cancel();
+                if (step == "cancel" && s == "marker") cancel.Token.ThrowIfCancellationRequested();
                 else if (s == step) throw new IOException("synthetic failure at " + s);
             } };
             try {
@@ -261,9 +287,78 @@ internal static class UpdateTests
                 throw new Exception("rollback test did not fail: " + step);
             } catch (UpdateException error) { Check(step != "cancel" && error.Message.Contains("left exactly as it was"), "failure reported: " + step); }
             catch (OperationCanceledException) { Check(step == "cancel", "cancel reported"); }
-            Check(SameTree(before, Snapshot(f.Old)), "old install byte-identical after rollback: " + step);
-            Check(!Directory.Exists(Path.Combine(f.Parent, "v0.2.0-beta.22")), "partial new folder removed: " + step);
+            Check(SameTree(before, Snapshot(f.Old)), "install byte-identical after rollback: " + step);
+            Check(!Hidden(f.Old, ".companion-old-").Any() && !Directory.Exists(Path.Combine(f.Old, "docs")), "no backup or new folder left: " + step);
         }
+    }
+
+    private static void Refusals(string root)
+    {
+        // A package that would overwrite a player's file is refused before anything changes.
+        var bad = new Dictionary<string, string>(NewPackage) { ["config.ini"] = "shipped settings" };
+        var f = MakeInstall(root, "player-file", null, bad);
+        var before = Snapshot(f.Old);
+        Refused(() => UpdateService.Install(f.Old, f.Release, f.Zip, f.Work), "package naming a player file refused", "would overwrite").Wait();
+        Check(SameTree(before, Snapshot(f.Old)), "nothing changed by a refused package");
+
+        // A package file whose place in the install is a folder (or a link) is refused too.
+        var g = MakeInstall(root, "folder-in-the-way");
+        Directory.CreateDirectory(Path.Combine(g.Old, "docs", "MSU1.md"));
+        var gb = Snapshot(g.Old);
+        Refused(() => UpdateService.Install(g.Old, g.Release, g.Zip, g.Work), "folder in the way refused", "not a plain file").Wait();
+        Check(SameTree(gb, Snapshot(g.Old)), "nothing changed when a folder is in the way");
+    }
+
+    /// <summary>A launcher from 0.4.2 or older installed beside the previous folder; the new launcher still finishes that.</summary>
+    private static void LegacyFinish(string root)
+    {
+        Fixture Legacy(string name, out string newDir) {
+            var f = MakeInstall(root, name);
+            UpdateService.DeleteTree(f.Work);
+            newDir = Path.Combine(f.Parent, "v0.2.0-beta.22");
+            foreach (var rel in Directory.EnumerateFiles(f.Old, "*", SearchOption.AllDirectories).Select(p => Path.GetRelativePath(f.Old, p))) {
+                var to = Path.Combine(newDir, rel); Directory.CreateDirectory(Path.GetDirectoryName(to)!); File.Copy(Path.Combine(f.Old, rel), to);
+            }
+            File.WriteAllText(Path.Combine(newDir, UpdateService.MarkerName), JsonSerializer.Serialize(new { From = f.Old, FromVersion = "0.2.0-beta.21", Version = "0.2.0-beta.22", LauncherProcess = 0, Carried = Array.Empty<string>() }));
+            return f;
+        }
+        var f = Legacy("legacy", out var n);
+        Check(UpdateService.PendingSource(n) == f.Old, "old note read");
+        var done = UpdateService.FinishPending(n, TimeSpan.Zero);
+        Check(done.State == "removed" && !Directory.Exists(f.Old), "old side-by-side folder removed when it holds nothing new: " + done.Message);
+        Check(!File.Exists(Path.Combine(n, UpdateService.MarkerName)), "old note cleared");
+
+        var g = Legacy("legacy-kept", out var m);
+        File.WriteAllText(Path.Combine(g.Old, "saves", "later.srm"), "written after the copy");
+        var kept = UpdateService.FinishPending(m, TimeSpan.Zero);
+        Check(kept.State == "kept" && Directory.Exists(g.Old) && kept.Message.Contains(g.Old), "old folder with new player data kept and named");
+
+        var h = MakeInstall(root, "outside");
+        var mark = Path.Combine(h.Parent, "v9", UpdateService.MarkerName); Directory.CreateDirectory(Path.GetDirectoryName(mark)!);
+        var victim = Path.Combine(root, "outside", "not-ours"); Directory.CreateDirectory(victim); File.WriteAllText(Path.Combine(victim, "keep.txt"), "x");
+        File.WriteAllText(mark, JsonSerializer.Serialize(new { From = victim, FromVersion = "", Version = "9.0.0", LauncherProcess = 0, Carried = Array.Empty<string>() }));
+        Check(UpdateService.FinishPending(Path.GetDirectoryName(mark)!, TimeSpan.Zero).State == "refused" && File.Exists(Path.Combine(victim, "keep.txt")), "outside folder refused");
+
+        // An in-place note whose backup name tries to leave the folder is refused, and nothing is deleted.
+        var i = MakeInstall(root, "bad-backup");
+        File.WriteAllText(Path.Combine(i.Old, UpdateService.MarkerName), JsonSerializer.Serialize(new { From = i.Old, FromVersion = "", Version = "9.0.0", LauncherProcess = 0, Carried = Array.Empty<string>(), Backup = "..\\..\\not-ours" }));
+        Check(UpdateService.FinishPending(i.Old, TimeSpan.Zero).State == "refused" && File.Exists(Path.Combine(victim, "keep.txt"))
+              && File.Exists(Path.Combine(i.Old, "saves", "save.srm")), "backup name outside the install refused");
+    }
+
+    /// <summary>Shortcuts and saved paths need no change: they still point at files that exist.</summary>
+    private static void Shortcuts(string root)
+    {
+        if (!OperatingSystem.IsWindows()) return;
+        var f = MakeInstall(root, "shortcuts");
+        var desktop = Path.Combine(root, "shortcuts", "Desktop"); Directory.CreateDirectory(desktop);
+        var link = Path.Combine(desktop, "Illusion of Gaia.lnk");
+        UpdateService.Shortcut.Create(link, Path.Combine(f.Old, UpdateService.LauncherName), f.Old, Path.Combine(f.Old, "gaia-launcher.ico"));
+        var bytes = File.ReadAllBytes(link);
+        UpdateService.Install(f.Old, f.Release, f.Zip, f.Work);
+        var (target, work, icon) = UpdateService.Shortcut.Read(link);
+        Check(File.ReadAllBytes(link).SequenceEqual(bytes) && File.Exists(target) && File.ReadAllText(target) == "launcher v2" && work == f.Old && File.Exists(icon),
+              "shortcut untouched and still opens the updated launcher");
     }
 
     /// <summary>Under RecompLauncher (RECOMPLAUNCHER=1) every self-update path refuses and changes nothing.</summary>
@@ -295,76 +390,6 @@ internal static class UpdateTests
             Check(SameTree(inside, Snapshot(f.Parent)), "nothing changed in a RecompLauncher folder");
             Directory.Delete(Path.Combine(f.Old, "recompdata"));
         } finally { Environment.SetEnvironmentVariable("RECOMPLAUNCHER", saved); }
-    }
-
-    private static void Removal(string root)
-    {
-        // Clean case: everything left is package files or identical copies.
-        var f = MakeInstall(root, "remove");
-        var n = UpdateService.Install(f.Old, f.Release, f.Zip, f.Work, new() { ShortcutDirectories = Array.Empty<string>() }).NewDirectory;
-        UpdateService.DeleteTree(f.Work);
-        var done = UpdateService.FinishPending(n, TimeSpan.Zero);
-        Check(done.State == "removed" && !Directory.Exists(f.Old), "old folder removed when it holds nothing of the player's: " + done.Message);
-        Check(!Directory.EnumerateDirectories(f.Parent).Any(d => Path.GetFileName(d).StartsWith(".companion-old-")), "no hidden leftover");
-        Check(!File.Exists(Path.Combine(n, UpdateService.MarkerName)) && UpdateService.FinishPending(n).State == "none", "marker cleared; later starts do nothing");
-        Check(File.Exists(Path.Combine(n, "saves/save.srm")) && File.Exists(Path.Combine(n, "msu1/companion-packs/jud6ment/gaia-1.pcm")), "player data safe in the new folder");
-
-        // A file that appeared later, or a save that changed after the copy, keeps the old folder.
-        foreach (var change in new[] { "new file", "changed save" }) {
-            var g = MakeInstall(root, "keep-" + change.Replace(' ', '-'));
-            var m = UpdateService.Install(g.Old, g.Release, g.Zip, g.Work, new() { ShortcutDirectories = Array.Empty<string>() }).NewDirectory;
-            if (change == "new file") File.WriteAllText(Path.Combine(g.Old, "saves", "later.srm"), "written after the copy");
-            else File.WriteAllText(Path.Combine(g.Old, "saves", "save.srm"), "different");
-            var kept = UpdateService.FinishPending(m, TimeSpan.Zero);
-            Check(kept.State == "kept" && Directory.Exists(g.Old) && kept.Kept.Count == 1 && kept.Kept[0].StartsWith("saves/"), "old folder kept: " + change);
-            Check(kept.Message.Contains(g.Old), "player told where: " + change);
-            Check(!File.Exists(Path.Combine(m, UpdateService.MarkerName)), "kept folder reported once: " + change);
-        }
-
-        // A marker that names a folder outside the install's parent is never acted on.
-        var h = MakeInstall(root, "outside");
-        var mark = Path.Combine(h.Parent, "v9", UpdateService.MarkerName); Directory.CreateDirectory(Path.GetDirectoryName(mark)!);
-        var victim = Path.Combine(root, "outside", "not-ours"); Directory.CreateDirectory(victim); File.WriteAllText(Path.Combine(victim, "keep.txt"), "x");
-        File.WriteAllText(mark, JsonSerializer.Serialize(new { From = victim, FromVersion = "", Version = "9.0.0", LauncherProcess = 0, Carried = Array.Empty<string>() }));
-        Check(UpdateService.FinishPending(Path.GetDirectoryName(mark)!, TimeSpan.Zero).State == "refused" && File.Exists(Path.Combine(victim, "keep.txt")), "outside folder refused");
-    }
-
-    private static void ManifestCarry(string root)
-    {
-        // An install made by a previous update knows its own package: files it shipped that the
-        // new build dropped are not mistaken for player data.
-        var f = MakeInstall(root, "manifest", new() { ["babel-recomp.exe"] = "engine v1", ["illusion-of-gaia.Companion.exe"] = "launcher v1",
-            ["illusion-of-gaia.Companion.dll"] = "dll v1", ["README.md"] = "old readme", ["dropped.dll"] = "old package only" });
-        File.WriteAllText(Path.Combine(f.Old, UpdateService.ManifestName), JsonSerializer.Serialize(new { Version = "0.2.0-beta.21",
-            Files = new[] { "babel-recomp.exe", "illusion-of-gaia.Companion.exe", "illusion-of-gaia.Companion.dll", "README.md", "dropped.dll" } }));
-        var n = UpdateService.Install(f.Old, f.Release, f.Zip, f.Work, new() { ShortcutDirectories = Array.Empty<string>() }).NewDirectory;
-        Check(!File.Exists(Path.Combine(n, "dropped.dll")) && File.Exists(Path.Combine(n, "my notes.txt")), "old package file not carried; player file carried");
-        UpdateService.DeleteTree(f.Work);
-        Check(UpdateService.FinishPending(n, TimeSpan.Zero).State == "removed", "old package-only file does not block removal");
-
-        // Without a manifest an unknown file is treated as the player's and carried.
-        var g = MakeInstall(root, "no-manifest", new() { ["babel-recomp.exe"] = "e", ["illusion-of-gaia.Companion.exe"] = "l", ["illusion-of-gaia.Companion.dll"] = "d", ["dropped.dll"] = "?" });
-        var m = UpdateService.Install(g.Old, g.Release, g.Zip, g.Work, new() { ShortcutDirectories = Array.Empty<string>() }).NewDirectory;
-        Check(File.Exists(Path.Combine(m, "dropped.dll")), "unknown file carried when the old package list is not known");
-    }
-
-    private static void Shortcuts(string root)
-    {
-        if (!OperatingSystem.IsWindows()) return;
-        var f = MakeInstall(root, "shortcuts");
-        var link = Path.Combine(f.Shortcuts, "Illusion of Gaia.lnk");
-        var other = Path.Combine(f.Shortcuts, "Something else.lnk");
-        var launcher = Path.Combine(f.Old, UpdateService.LauncherName);
-        UpdateService.Shortcut.Create(link, launcher, f.Old, Path.Combine(f.Old, "gaia-launcher.ico"));
-        UpdateService.Shortcut.Create(other, Path.Combine(f.Parent, "unrelated.exe"), f.Parent, "");
-        var otherBytes = File.ReadAllBytes(other);
-        var result = UpdateService.Install(f.Old, f.Release, f.Zip, f.Work, new() { ShortcutDirectories = new[] { f.Shortcuts } });
-        var (target, work, icon) = UpdateService.Shortcut.Read(link);
-        Check(result.Shortcuts.Count == 1 && result.Shortcuts[0] == link, "only the game's shortcut changed");
-        Check(target == Path.Combine(result.NewDirectory, UpdateService.LauncherName), "shortcut target retargeted: " + target);
-        Check(work == result.NewDirectory, "shortcut start-in folder retargeted: " + work);
-        Check(icon == Path.Combine(result.NewDirectory, "gaia-launcher.ico"), "shortcut icon retargeted: " + icon);
-        Check(File.ReadAllBytes(other).SequenceEqual(otherBytes), "unrelated shortcut untouched");
     }
 
     // ---------- network (loopback only) ----------
@@ -437,13 +462,13 @@ internal static class UpdateTests
         Environment.SetEnvironmentVariable(UpdateService.FeedVariable, feedFile);
         Check((await UpdateService.CheckAsync(f.Old)).Latest == null, "file feed for tests");
 
-        // Whole flow: lock, work folder beside the install, cleaned up afterwards.
+        // Whole flow: lock and work folder inside the install, cleaned up afterwards, nothing written beside it.
         UpdateService.DeleteTree(f.Work);
         var progress = new List<string>();
-        var installed = await UpdateService.DownloadAndInstallAsync(f.Old, check.Latest!, new Progress<UpdateProgress>(p => { lock (progress) progress.Add(p.Phase); }),
-            new() { ShortcutDirectories = Array.Empty<string>() });
-        Check(Directory.Exists(installed.NewDirectory) && File.ReadAllText(Path.Combine(installed.NewDirectory, "README.md")) == "new readme", "download and install");
-        Check(!Directory.EnumerateFileSystemEntries(f.Parent).Any(e => Path.GetFileName(e).StartsWith(".companion-update")), "work folder and lock removed");
-        Check(Directory.EnumerateFileSystemEntries(f.Parent).Select(Path.GetFileName).OrderBy(x => x).SequenceEqual(new[] { "v0.2.0-beta.21", "v0.2.0-beta.22" }), "nothing else written beside the install");
+        var installed = await UpdateService.DownloadAndInstallAsync(f.Old, check.Latest!, new Progress<UpdateProgress>(p => { lock (progress) progress.Add(p.Phase); }));
+        Check(installed.NewDirectory == f.Old && File.ReadAllText(Path.Combine(f.Old, "README.md")) == "new readme", "download and install in place");
+        Check(!Hidden(f.Old, ".companion-update-").Any() && !File.Exists(Path.Combine(f.Old, ".companion-update.lock")), "work folder and lock removed");
+        Check(UpdateService.FinishPending(f.Old, TimeSpan.Zero).State == "updated" && !Hidden(f.Old, ".companion-old-").Any(), "first start after a downloaded update cleans up");
+        Check(Directory.EnumerateFileSystemEntries(f.Parent).SequenceEqual(new[] { f.Old }), "nothing written beside the install");
     }
 }

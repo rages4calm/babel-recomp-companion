@@ -192,18 +192,19 @@ once by hand. The launcher checks GitHub when it starts (turn this off in the Up
 window) and the **Update** button then reads *Update available*. Nothing is installed
 until you press **Update**.
 
-- The new build goes into a folder next to the current one, named after its version
-  (for example `Games\Illusion of Gaia Companion\v0.2.0-beta.22`). The download is
-  checked against the checksums GitHub publishes for it and refused if it does not match.
-- Your data comes along: `saves`, `UserData`, `retroachievements.token` (your sign-in), `msu1` (an imported
-  soundtrack is moved, not copied), `screenshots`, `diagnostics`, `logs`, `config.ini`,
-  `keybinds.ini`, `rom.cfg`, your mod choices, a ROM kept in the folder and any other
-  file you added. Paths that pointed into the old folder are updated, and so is a
-  desktop or Start-menu shortcut to the launcher.
-- If anything fails, the update is undone and the current build keeps working.
-- The launcher then restarts from the new folder and removes the old one, but only if
-  everything left in it is part of the old download or an identical copy. Otherwise it
-  stays and the launcher lists what it kept. Close the game before updating.
+- From 0.4.3 the update happens in place: your folder keeps its name and location, and
+  only the program files the new release ships are replaced (files the previous release
+  shipped and the new one dropped are removed). The download is checked against the
+  checksums GitHub publishes for it and refused if it does not match.
+- Nothing of yours is touched: `saves`, `UserData`, `retroachievements.token`, `msu1`,
+  `screenshots`, `logs`, `config.ini`, `keybinds.ini`, `rom.cfg`, your mod choices, a ROM
+  kept in the folder and any other file you added stay exactly as they are, so shortcuts,
+  frontends (LaunchBox, Playnite) and the launcher's saved ROM and soundtrack paths keep working.
+- If anything fails, the update is undone and the current build keeps working. The launcher
+  then restarts and deletes the replaced files it kept aside. Close the game before updating.
+- 0.4.2 and older update themselves the old way (into a new `v<version>` folder beside the
+  old one). To move to 0.4.3 without that, update by hand once: copy everything inside the
+  zip's `babel-recomp-…-windows-x86_64` folder into your game folder, replacing files.
 - Updates never need administrator rights. If the game sits in a folder you cannot
   write to (such as Program Files), move it to one you own first.
 

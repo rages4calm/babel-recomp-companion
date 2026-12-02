@@ -105,7 +105,7 @@ internal sealed class UpdateForm : Form
         result = found;
         if (found.Latest is not { } latest) { summary.Text = "No downloadable build was found."; summary.ForeColor = Muted; notes.Text = ""; }
         else if (found.IsNewer) {
-            summary.Text = $"Update available: {latest.Version} · {Megabytes(latest.Zip.Size)} download\r\nInstalls next to this folder as {latest.FolderName}.";
+            summary.Text = $"Update available: {latest.Version} · {Megabytes(latest.Zip.Size)} download\r\nUpdates this folder in place. Your saves and settings stay where they are.";
             summary.ForeColor = Success; notes.Text = latest.Notes;
         } else {
             summary.Text = $"You have the latest build ({found.Current}).";
@@ -128,7 +128,7 @@ internal sealed class UpdateForm : Form
     private Task CheckAsync() => RunAsync(async token => {
         progress.Style = ProgressBarStyle.Marquee; summary.Text = "Checking GitHub for a newer build…"; summary.ForeColor = Muted;
         Show(await UpdateService.CheckAsync(installDirectory, null, token));
-        Report(result!.IsNewer ? "Read what's new, then press Update. The launcher restarts from the new folder when it is done." : "Nothing to do. You can close this window.");
+        Report(result!.IsNewer ? "Read what's new, then press Update. The launcher restarts when it is done." : "Nothing to do. You can close this window.");
     });
 
     private async void StartUpdate()
@@ -146,8 +146,7 @@ internal sealed class UpdateForm : Form
             InstalledLauncher = Path.Combine(installed.NewDirectory, UpdateService.LauncherName);
             progress.Value = 100;
             var extra = installed.Warnings.Count == 0 ? "" : " " + string.Join(" ", installed.Warnings);
-            var links = installed.Shortcuts.Count == 0 ? "" : $" Updated {installed.Shortcuts.Count} shortcut{(installed.Shortcuts.Count == 1 ? "" : "s")}.";
-            Report($"Installed {latest.Version} in {installed.NewDirectory}.{links}{extra} Restarting the launcher…");
+            Report($"Installed {latest.Version}.{extra} Restarting the launcher…");
             summary.Text = "Update installed."; summary.ForeColor = Success;
         });
         if (InstalledLauncher != null) { await Task.Delay(900); DialogResult = DialogResult.OK; Close(); }
@@ -220,7 +219,9 @@ internal static class UpdateFeature
     {
         var old = UpdateService.PendingSource(install);
         var retargeted = new List<string>();
-        if (old != null && !controller.HasChanges) {
+        // A side-by-side update (made by 0.4.2 or older) moved the game: point saved paths at the new folder.
+        // An in-place update changed no path, so there is nothing to point.
+        if (old != null && !string.Equals(Path.GetFullPath(old).TrimEnd(Path.DirectorySeparatorChar), install, StringComparison.OrdinalIgnoreCase) && !controller.HasChanges) {
             try {
                 foreach (var id in new[] { "engine.path", "rom.path" })
                     if (controller.Snapshot.Values.TryGetValue(id, out var value) && value.ValueKind == JsonValueKind.String
@@ -241,7 +242,9 @@ internal static class UpdateFeature
             return;
         }
         var version = UpdateService.CurrentVersion(install);
-        if (finished.State is "removed" or "gone")
+        if (finished.State is "updated")
+            MessageBox.Show(form, $"Updated to {version}. Your saves and settings stayed where they were.", "Update complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        else if (finished.State is "removed" or "gone")
             MessageBox.Show(form, $"Updated to {version}. Your saves and settings came along. {finished.Message}".Trim(), "Update complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
         else if (finished.Message.Length > 0)
             MessageBox.Show(form, $"Updated to {version}. {finished.Message}", "Update complete", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -255,7 +258,7 @@ internal static class UpdateFeature
             Log(new { step = "check", current = check.Current?.ToString(), latest = check.Latest?.Version.ToString(), newer = check.IsNewer });
             if (!check.IsNewer) { form.Close(); return; }
             var result = await UpdateService.DownloadAndInstallAsync(install, check.Latest!);
-            Log(new { step = "install", result.NewDirectory, result.FilesCarried, result.MovedFolders, result.Shortcuts, result.Warnings });
+            Log(new { step = "install", result.NewDirectory, result.FilesReplaced, result.Removed, result.Warnings });
             Restart(form, Path.Combine(result.NewDirectory, UpdateService.LauncherName));
         } catch (Exception error) { Log(new { step = "error", error = error.Message }); form.Close(); }
     }

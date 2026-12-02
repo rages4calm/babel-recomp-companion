@@ -105,21 +105,26 @@ included, drafts ignored), picks the highest SemVer release carrying
 allowed; the download must match the asset's `digest` and/or the `<zip>.sha256`
 asset, and is refused when neither exists.
 
-Install is side by side: the zip is checked (one top folder, no `..`/absolute
-paths, both programs present) and unpacked in a `.companion-update-*` folder beside
-the install, moved to `v<version>`, then player data is copied in (files not in the new
-package; with a `.companion-package.json` from an earlier update, files the old package
-shipped are left out). `config.ini`, `rom.cfg` and `mods/preloaded/state.toml` have
-old-folder paths rewritten; `state.toml` is written without a BOM. `msu1`, other
-player folders over 64 MB and links are moved last by rename. Any failure moves them
-back and deletes the new folder. Shortcuts on the user's Desktop and Start-menu
-Programs that target the old folder are retargeted. The new launcher, on its first
-start (`.companion-update.json` marker), points the saved engine/ROM paths at the new
-folder and deletes the old folder only if every file left in it is a package file or
-an identical copy.
+Install is in place (0.4.3; issue 11): the zip is checked (one top folder, no
+`..`/absolute paths, both programs present) and unpacked in a `.companion-update-*`
+folder inside the install. A package path that is a player file (`config.ini`,
+`saves/...` and the rest of `PlayerFiles`/`PlayerFolders`) or a folder/link in the
+install is refused before anything changes. Each package file then replaces the
+installed copy, which is moved into a `.companion-old-*` folder inside the install
+(Windows lets the running launcher's own .exe/.dll be moved); files the previous
+`.companion-package.json` listed that the new package dropped are moved there too,
+never player paths. Nothing else is written, so no path, shortcut or saved
+launcher setting changes. Any failure moves every file back. The restarted launcher
+(`.companion-update.json` with `Backup`) waits for the old process, deletes the
+`.companion-old-*`/`.companion-update-*` folders and clears the note; a busy file
+is retried next start. Notes left by 0.4.2-and-older side-by-side updates (no
+`Backup`) are still finished the old way: saved engine/ROM paths retargeted, the
+old folder deleted only if it holds nothing new. Under RecompLauncher
+(`RECOMPLAUNCHER=1` or a `recompdata` folder) every update path refuses and the
+first-start step does nothing.
 
 Test hooks: `GAIA_UPDATE_FEED` (URL or file path of a releases JSON; enables
-loopback HTTP), `GAIA_UPDATE_SHORTCUT_DIRS`, `GAIA_UPDATE_LOG`,
+loopback HTTP), `GAIA_UPDATE_LOG`,
 `GAIA_UPDATE_EXIT_AFTER_FINISH=1`, and `--update-unattended` (honoured only with
 `GAIA_UPDATE_FEED` set). `--update-tests` runs the updater suite.
 

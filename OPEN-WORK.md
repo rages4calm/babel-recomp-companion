@@ -14,6 +14,21 @@ Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
 
+## Next release (not yet released): the updater updates in place (issue 11)
+
+- Issue 11: Update installed into a new `v<version>` folder beside the old one and
+  deleted the old one, so the folder name changed (breaking shortcuts and frontends)
+  and the launcher's own saved paths (`%LOCALAPPDATA%\CompanionGames\illusion-of-gaia`,
+  never rewritten) pointed into the deleted folder. The updater now replaces only the
+  package's files inside the same folder (companion/README.md "Install is in place").
+- Checked: 150 synthetic updater checks, and a real end-to-end run of the launcher
+  (loopback feed, scratch install with a `_rom` folder): running launcher replaced,
+  restarted, backup removed, folder name kept, player files byte-identical. The same
+  run in a RecompLauncher install (`recompdata`) changed nothing.
+- Players on 0.4.2 or older still go through the old side-by-side updater once when
+  they press Update; the README and the reply on issue 11 give the by-hand way. Close
+  issue 11 once the release is out.
+
 ## 0.4.2 (December 1): bicubic Soft, Mac packages as zips
 
 - Scaling "Soft" is a built-in bicubic filter (HANDOFF "Local deltas to the
