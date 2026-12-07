@@ -1,7 +1,7 @@
 # Open work
 
 What is still to do, and what was not fixed or not tested, as of December 1,
-2026 (release `v0.4.4`; later sections are dated by the beta
+2026 (release `v0.4.5`; later sections are dated by the beta
 they describe, and a later entry supersedes an earlier one on the same
 point). Read `HANDOFF.md` for
 how things are built and where the evidence lives; this file is only the list.
@@ -13,6 +13,16 @@ played it.
 Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
+
+## 0.4.5 (December 7): game settings in RecompLauncher
+
+- `recomplauncher.json` adds `config` and `settings`: Window Mode, VSync, HD Mode 7,
+  Volume and RetroAchievements on RecompLauncher's settings screen (launcher
+  features 4 of 6), written to `config.ini` under the game's own keys. The game
+  writes its full default config.ini only when none exists, so `new` carries every
+  default of a freshly generated one (sprite-limit fix, key and pad maps). RecompLauncher's
+  file checker reported "Looks good". Not yet seen: the settings screen used in a
+  real RecompLauncher install.
 
 ## 0.4.4 (December 6): RetroAchievements on RecompLauncher
 
