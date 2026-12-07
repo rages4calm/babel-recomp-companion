@@ -1,7 +1,7 @@
 # Open work
 
 What is still to do, and what was not fixed or not tested, as of December 1,
-2026 (release `v0.4.3`; later sections are dated by the beta
+2026 (release `v0.4.4`; later sections are dated by the beta
 they describe, and a later entry supersedes an earlier one on the same
 point). Read `HANDOFF.md` for
 how things are built and where the evidence lives; this file is only the list.
@@ -13,6 +13,15 @@ played it.
 Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
+
+## 0.4.4 (December 6): RetroAchievements on RecompLauncher
+
+- `recomplauncher.json` says `"retroachievements": true` (store note "Works with
+  RetroAchievements (casual)") and adds a **RetroAchievements Sign-In** button that
+  opens the game folder: RecompLauncher's Play skips both launchers, where sign-in
+  lives, and its buttons can only open folders. A Companion opened from a
+  RecompLauncher install signs in for that copy. Not yet seen: a sign-in made this
+  way through a real RecompLauncher install.
 
 ## 0.4.3 (December 2): the updater updates in place (issue 11)
 
