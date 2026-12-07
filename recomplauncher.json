@@ -7,14 +7,203 @@
     {
       "id": "game",
       "label": "Your Illusion of Gaia (USA) SNES ROM (.sfc or .smc). A 512-byte copier header is fine; European and Japanese ROMs are not the base game.",
-      "formats": [{ "type": "file", "extensions": ["sfc", "smc"] }],
-      "dumps": [{ "name": "USA", "size": 2097152, "crc32": "1c3848c0" }]
+      "formats": [
+        {
+          "type": "file",
+          "extensions": [
+            "sfc",
+            "smc"
+          ]
+        }
+      ],
+      "dumps": [
+        {
+          "name": "USA",
+          "size": 2097152,
+          "crc32": "1c3848c0"
+        }
+      ]
     }
   ],
   "start": {
-    "program": ["babel-recomp.exe", "babel-recomp"],
-    "args": ["--no-launcher", "--rom", "{input:game}"]
+    "program": [
+      "babel-recomp.exe",
+      "babel-recomp"
+    ],
+    "args": [
+      "--no-launcher",
+      "--rom",
+      "{input:game}"
+    ]
   },
+  "config": [
+    {
+      "id": "main",
+      "format": "ini",
+      "file": [
+        {
+          "path": "{install}/config.ini"
+        }
+      ],
+      "new": {
+        "General/Autosave": "0",
+        "General/FrameSkip": "0",
+        "General/DisableFrameDelay": "0",
+        "Graphics/WindowSize": "Auto",
+        "Graphics/Fullscreen": "0",
+        "Graphics/WindowScale": "3",
+        "Graphics/NewRenderer": "1",
+        "Graphics/IgnoreAspectRatio": "0",
+        "Graphics/NoSpriteLimits": "1",
+        "Sound/EnableAudio": "1",
+        "Sound/Volume": "100",
+        "Sound/AudioFreq": "32000",
+        "Sound/AudioChannels": "2",
+        "Sound/AudioSamples": "512",
+        "KeyMap/Fullscreen": "Alt+Return",
+        "KeyMap/Reset": "Ctrl+r",
+        "KeyMap/Pause": "Shift+p",
+        "KeyMap/PauseDimmed": "p",
+        "KeyMap/Turbo": "Tab",
+        "KeyMap/WindowBigger": "Ctrl+Up",
+        "KeyMap/WindowSmaller": "Ctrl+Down",
+        "KeyMap/VolumeUp": "Keypad +",
+        "KeyMap/VolumeDown": "Keypad -",
+        "KeyMap/DisplayPerf": "f",
+        "KeyMap/ToggleRenderer": "r",
+        "KeyMap/SaveStateMenu": "F11",
+        "KeyMap/Rewind": "F12",
+        "KeyMap/Screenshot": "PrintScreen",
+        "KeyMap/Load": "F1,     F2,     F3,     F4,     F5,     F6,     F7,     F8,     F9,     F10",
+        "KeyMap/Save": "Shift+F1,Shift+F2,Shift+F3,Shift+F4,Shift+F5,Shift+F6,Shift+F7,Shift+F8,Shift+F9,Shift+F10",
+        "GamepadMap/EnableGamepad1": "true",
+        "GamepadMap/EnableGamepad2": "true",
+        "GamepadMap/Controls": "DpadUp, DpadDown, DpadLeft, DpadRight, Back, Start, B, A, Y, X, Lb, Rb",
+        "GamepadMap/ControlsP2": "DpadUp, DpadDown, DpadLeft, DpadRight, Back, Start, B, A, Y, X, Lb, Rb"
+      }
+    }
+  ],
+  "settings": [
+    {
+      "id": "window",
+      "label": "Window Mode",
+      "group": "Display",
+      "help": "Alt+Enter also switches while playing.",
+      "choices": [
+        {
+          "label": "Windowed",
+          "set": {
+            "Graphics/Fullscreen": "0"
+          }
+        },
+        {
+          "label": "Fullscreen",
+          "set": {
+            "Graphics/Fullscreen": "1"
+          }
+        },
+        {
+          "label": "Exclusive Fullscreen",
+          "set": {
+            "Graphics/Fullscreen": "2"
+          }
+        }
+      ],
+      "defaults": {
+        "Graphics/Fullscreen": "0"
+      }
+    },
+    {
+      "id": "vsync",
+      "label": "VSync",
+      "group": "Display",
+      "help": "Stops tearing. Adaptive lets a late frame tear rather than stutter.",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Graphics/VSync": "1"
+          }
+        },
+        {
+          "label": "Adaptive",
+          "set": {
+            "Graphics/VSync": "adaptive"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Graphics/VSync": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "Graphics/VSync": "1"
+      }
+    },
+    {
+      "id": "mode7",
+      "label": "HD Mode 7",
+      "group": "Display",
+      "help": "Sharper rotating and zooming scenes in Classic 16:9 and Original 4:3.",
+      "choices": [
+        {
+          "label": "On",
+          "set": {
+            "Graphics/Mode7Enabled": "1"
+          }
+        },
+        {
+          "label": "Off",
+          "set": {
+            "Graphics/Mode7Enabled": "0"
+          }
+        }
+      ],
+      "defaults": {
+        "Graphics/Mode7Enabled": "1"
+      }
+    },
+    {
+      "id": "volume",
+      "label": "Volume",
+      "group": "Audio",
+      "slider": {
+        "key": "Sound/Volume",
+        "min": 0,
+        "max": 100,
+        "step": 5,
+        "format": "%.0f"
+      },
+      "defaults": {
+        "Sound/Volume": "100"
+      }
+    },
+    {
+      "id": "retroachievements",
+      "label": "RetroAchievements",
+      "group": "RetroAchievements",
+      "help": "Casual only. Sign in once with the RetroAchievements Sign-In button below.",
+      "choices": [
+        {
+          "label": "Off",
+          "set": {
+            "General/RetroAchievements": "0"
+          }
+        },
+        {
+          "label": "On",
+          "set": {
+            "General/RetroAchievements": "1"
+          }
+        }
+      ],
+      "defaults": {
+        "General/RetroAchievements": "0"
+      }
+    }
+  ],
   "saves": [
     "{install}/saves",
     "{install}/UserData",
@@ -23,9 +212,21 @@
     "{install}/mods/preloaded/state.toml"
   ],
   "folders": {
-    "saves": [{ "path": "{install}/saves" }],
-    "logs": [{ "path": "{install}/logs" }],
-    "install": [{ "path": "{install}" }]
+    "saves": [
+      {
+        "path": "{install}/saves"
+      }
+    ],
+    "logs": [
+      {
+        "path": "{install}/logs"
+      }
+    ],
+    "install": [
+      {
+        "path": "{install}"
+      }
+    ]
   },
   "actions": [
     {
@@ -37,8 +238,23 @@
   ],
   "retroachievements": true,
   "system": {
-    "windows": { "version": "10", "graphics": { "opengl": "3.3" } },
-    "linux": { "glibc": "2.38", "graphics": { "opengl": "3.3" } },
-    "macos": { "version": "12", "graphics": { "opengl": "3.3" } }
+    "windows": {
+      "version": "10",
+      "graphics": {
+        "opengl": "3.3"
+      }
+    },
+    "linux": {
+      "glibc": "2.38",
+      "graphics": {
+        "opengl": "3.3"
+      }
+    },
+    "macos": {
+      "version": "12",
+      "graphics": {
+        "opengl": "3.3"
+      }
+    }
   }
 }
