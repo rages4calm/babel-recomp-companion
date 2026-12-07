@@ -313,7 +313,7 @@ This port stands on the work of many people. Thank you all.
   original author, visit the Babel Recomp repository.
 - **[CompanionLauncher](https://github.com/rages4calm/companion-launcher)**
   — the shared Companion launcher by Carl Prewitt Jr. and contributors (MIT).
-- **[RetroAchievements](https://retroachievements.org)** and its
+- RetroAchievements support powered by **[RetroAchievements](https://retroachievements.org)** (retroachievements.org), and its
   **[rcheevos](https://github.com/RetroAchievements/rcheevos)** library (MIT),
   and the authors of the [Illusion of Gaia set](https://retroachievements.org/game/945).
 

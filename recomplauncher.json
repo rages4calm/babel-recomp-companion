@@ -24,8 +24,18 @@
   ],
   "folders": {
     "saves": [{ "path": "{install}/saves" }],
-    "logs": [{ "path": "{install}/logs" }]
+    "logs": [{ "path": "{install}/logs" }],
+    "install": [{ "path": "{install}" }]
   },
+  "actions": [
+    {
+      "id": "retroachievements",
+      "label": "RetroAchievements Sign-In",
+      "help": "Opens the game folder. Run illusion-of-gaia.Companion.exe (Windows) or babel-recomp (Linux and macOS) from it once, press RetroAchievements and sign in. The game remembers you, and Play here then earns achievements (casual).",
+      "open": "install"
+    }
+  ],
+  "retroachievements": true,
   "system": {
     "windows": { "version": "10", "graphics": { "opengl": "3.3" } },
     "linux": { "glibc": "2.38", "graphics": { "opengl": "3.3" } },

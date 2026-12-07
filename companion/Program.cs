@@ -130,6 +130,10 @@ internal static class Program
             try {
                 if (controller.HasChanges) throw new InvalidOperationException("Apply or Revert your settings before opening RetroAchievements.");
                 var engine = controller.Snapshot.Values["engine.path"].GetString() ?? "";
+                // Opened from a RecompLauncher install (its "RetroAchievements Sign-In" button opens this folder):
+                // sign in for the copy RecompLauncher starts, the one beside this launcher, whatever the saved
+                // launcher settings point at.
+                if (UpdateService.ManagedByRecompLauncher && GameAdapter.OwnEngine() is { } own) engine = own;
                 if (!Path.IsPathFullyQualified(engine) || !File.Exists(engine)) throw new InvalidOperationException("Set the game program on the Game page, then Apply.");
                 if (NativeModSettings.IsEngineRunning(engine)) throw new InvalidOperationException("Close the game before changing RetroAchievements. The game's own settings (Esc) also have it.");
                 using var window = new RetroAchievementsForm(Path.GetDirectoryName(engine)!) { Icon = form.Icon }; window.ShowDialog(form);

@@ -17,7 +17,20 @@ while you play. It replaces the earlier built-in achievements.
 Your password is sent once, over HTTPS, to retroachievements.org to get a sign-in
 token. It is never stored. Only your user name and that token are kept, in
 `retroachievements.token` beside `babel-recomp.exe`. **Sign out** deletes it.
-Updates carry the file to the new folder, like your saves.
+Updates keep the file, like your saves.
+
+### Playing through RecompLauncher
+
+RecompLauncher's **Play** goes straight into the game, past both launchers, so sign
+in once from the game folder:
+
+1. On the game's page in RecompLauncher, press **RetroAchievements Sign-In**. It
+   opens the game folder.
+2. Run `illusion-of-gaia.Companion.exe` (Windows) or `babel-recomp` (Linux and
+   macOS) from that folder, press **RetroAchievements** (on Linux and macOS it is
+   under the launcher's Settings) and sign in. Close it again.
+3. Play from RecompLauncher as usual. The game remembers the sign-in, and
+   RecompLauncher's updates keep it.
 
 The in-game settings (**Esc**) have a **RetroAchievements** section too: turn it on
 or off and see whether you are signed in and how many achievements you have.
