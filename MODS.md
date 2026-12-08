@@ -39,6 +39,7 @@ play stays the stock USA ROM (the launcher verifies it).
 | | Thankful Flower | The aqueduct flower thanks you once you have played the melody |
 | | Blue Journal | Lance's father gives you his journal when you visit him |
 | | Freejia: the runaway laborer returns | Keep the laborer's secret and he later pays the Red Jewel the slaver would have |
+| | Sky Delivery Man | After Watermia, a man in South Cape, Watermia and Freejia flies you between those towns |
 | *(any data-only package)* | HD graphics | Replacement art, see `snesrecomp/docs/HD_PACKS.md` |
 
 ## MSU-1 soundtrack
@@ -184,7 +185,16 @@ the launcher's Mods page (GaiaLabs section).
   away, the house he hid in is open once you have reached Watermia, he
   thanks you with the Red Jewel the slaver pays in the other branch (once;
   either way there are 50), the woman who hid him has new lines and the
-  slavers are gone from the street.
+  slavers are gone from the street. The Sky Delivery Man is how you get back
+  to Freejia for it.
+- **Sky Delivery Man**: once you have reached Watermia, a man in South Cape
+  (on the pier), Watermia and Freejia flies you between those three towns,
+  with GaiaLabs' lines. South Cape <-> Watermia plays the world-map flight;
+  a trip to or from Freejia takes you straight there (GaiaLabs adds world-map
+  routes for those, and the original game's route table, which the native
+  code reads where it is, has no room for them). He wears the town man's
+  look each town already has rather than GaiaLabs' new sprite, which needs
+  longer sprite maps than the original game loads.
 
 GaiaLabs' patches change game code, which the native build cannot take
 over; these three do the same to the game's state from the host instead,
@@ -194,7 +204,7 @@ journal) are GaiaLabs' own script code, assembled for the original game
 interpreter; their new lines are spelled for the original text engine.
 Options that overlap this port's own features (map, minimap, widescreen,
 walkable world map, run button, text speed) are not taken over. Not yet
-available: the title screens, the Sky Delivery Man, the borderless epilogue and
+available: the title screens, the borderless epilogue and
 adrift text, plain borders and the
 Portuguese translation.
 

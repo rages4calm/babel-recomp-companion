@@ -79,7 +79,8 @@ window's resolution; the others use the optional HD Mode 7 setting.
   the lower hall, Pyramid moving floors at twice the speed, shortcuts from
   the Diamond Mine to Freejia, back to Angkor Wat's entrance and down from
   the top of Mt. Kress, South Cape's welcome back, the Thankful Flower,
-  the Blue Journal, the runaway laborer's return, and (optionally) Shira's
+  the Blue Journal, the runaway laborer's return, the Sky Delivery Man
+  (flights between South Cape, Watermia and Freejia), and (optionally) Shira's
   dream without the spotlight and a status display shown only where you
   can fight. The JP art loads through the game's own code, so it works
   natively and in the wide view.

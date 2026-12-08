@@ -200,6 +200,17 @@ feature = "kress_shortcut"
 id = "iog.gaialabs.kress_shortcut"
 
 [[feature]]
+id = "sky_delivery"
+name = "Sky Delivery Man"
+description = "Once you have reached Watermia, a man in South Cape, Watermia and Freejia flies you between those three towns. This is the way back to Freejia for the runaway laborer's Red Jewel."
+group = "Extras"
+default_enabled = true
+
+[[plugin]]
+feature = "sky_delivery"
+id = "iog.gaialabs.sky_delivery"
+
+[[feature]]
 id = "minimal_hud"
 name = "Minimal HUD"
 description = "The status display (PLAYER, DP, ENEMY) shows only where you can fight; it is hidden in towns and cutscene rooms. Herbs, healing and the game itself are unchanged."

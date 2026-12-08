@@ -835,6 +835,118 @@ def kress_shortcut(src, pack):
     pack.write("kress_shortcut", record + 3, struct.pack("<HB", addr, bank))
 
 
+SKY_SPACE = (0x02F100, 0x02FF00)  # $FF padding at the end of bank $02
+CAMERA_ACTOR = 0x00EAED            # camera_scroll_controller, record 1 of every town's list
+SKY_LOOK = bytes([0x02, 0x00, 0x10])   # the town man's body (#02) in all three towns
+# GaiaLabs' base moves the world-map route table to add Freejia flights
+# (#26-#2B). Native code reads the stock table at its stock address, which
+# ends at #25, so only South Cape <-> Watermia (#22, #23: stock routes) fly
+# over the map; a trip to or from Freejia goes straight to the town, as the
+# Freejia shortcut does.
+SKY_STOCK_ROUTES = {0x22, 0x23}
+UPDATE_ACTOR_ANIMATION = 0x03CA55  # sprite_composition.UpdateActorAnimation ($83:CA55)
+SKY_SPAWN_INIT = ("    LDA #$%04X\n    STA $28\n    STZ $2A\n    LDA $06F0\n    STA $0E\n"
+                  "    LDA #$4000\n    STA $7F0006,X\n    LDA #$007E\n    STA $7F0008,X\n"
+                  "    JSL @UpdateActorAnimation\n") % SKY_LOOK[0]
+SKY_DELIVERYMEN = [
+    # (patch, actor name, scene)
+    ("SouthCapeDeliveryman", "skyd_actor", 0x01),
+    ("WatermiaDeliveryman", "watermia_skyd_actor", 0x78),
+    ("FreejiaDeliveryman", "freejia_skyd_actor", 0x32),
+]
+
+
+def sky_delivery(src, pack):
+    """The Sky Delivery Man (GaiaLabs base): in South Cape, Watermia and
+    Freejia a man flies Will between those three towns; South Cape's and
+    Freejia's appear once Will has reached Watermia (flag $8D). With the
+    runaway laborer's return, this is how Will gets back to Freejia for the
+    laborer's Red Jewel.
+
+    Each man is added as the Mt. Kress spirit is: bank $0C has no free space
+    for a longer actor list, so the town's camera actor record (record 1, the
+    same in all three) is pointed at a wrapper with the camera's own header
+    that spawns the man where GaiaLabs places him and goes on as the camera.
+
+    GaiaLabs draws him with new frames in each town's sprite map, a new
+    palette row and a swapped sprite sheet; those maps are longer than stock
+    (the stock loader expands them into fixed WRAM) and the sheet swap is a
+    change to native code, so he wears the town man's body every town already
+    has (the stock game's own unused deliveryman in Watermia is a town man
+    too). His lines and choices are GaiaLabs'."""
+    import gaialabs_asm as ga
+    db = ga.Db(src.baserom, src.rom, gaia_names(src), gaia_themes(src))
+    text, spawns = "", {}
+    for patch, actor, scene in SKY_DELIVERYMEN:
+        t = src.module("base/patches/%s.patch.asm" % patch).decode("utf-8").replace("\r\n", "\n")
+        spawn = re.search(r"^scene_event_\w+\+=?:\s*actor-spawn\s*<\s*#(\w\w),\s*#(\w\w),\s*#(\w\w),\s*@%s\s*>\s*$"
+                          % patch, t, re.M)
+        head = re.search(r"actor-def\s*<\s*#\w\w,\s*#\w\w,\s*#\w\w,\s*\{", t)
+        if not spawn or not head or t.count("actor-def") != 1:
+            raise SystemExit("sky-delivery: %s is not the expected shape" % patch)
+        tx, ty, attr = (int(spawn.group(k), 16) for k in (1, 2, 3))
+        if attr: raise SystemExit("sky-delivery: %s spawn attribute %02X is not handled" % (patch, attr))
+        spawns[actor] = (scene, tx, ty)
+        t = t[:spawn.start()] + t[spawn.end():]
+        # SpawnAfterAbsFlags sets only the code, position and status flags; a
+        # room-list spawn (InitActorFromSceneData) also sets the animation from
+        # the header, the OAM properties from the room's default ($06F0) and the
+        # room's sprite set ($7E:4000), then poses the first frame. Without
+        # them the man is drawn from whatever the reused slot held.
+        t = t[:head.start()] + actor + " {\n" + SKY_SPAWN_INIT + t[head.end():]
+        # a choice list written inside the actor's code becomes a list of its own
+        lists = re.findall(r"^(\s*\w+\s*\[\n(?:\s*&\w+\s*\n)+\s*\])\s*$", t, re.M)
+        for body in lists:
+            t = t.replace(body, "", 1)
+        t = t.rstrip() + "\n" + "".join("\n" + b.strip() + "\n" for b in lists)
+        # Freejia's man loads GaiaLabs' palette row for his own colours
+        t, n = re.subn(r"^\s*COP \[50\] \( @pal_southcape_sprites, #70, #F0, #10 \)\n", "", t, flags=re.M)
+        if n != (1 if patch == "FreejiaDeliveryman" else 0):
+            raise SystemExit("sky-delivery: %s palette line changed" % patch)
+        # world-map flights only on stock routes
+        def route(m):
+            return m.group(0) if int(m.group(1), 16) in SKY_STOCK_ROUTES else ""
+        t = re.sub(r"^\s*COP \[65\] \( #\$\w{4}, #\$\w{4}, #00, #(\w\w) \)\n", route, t, flags=re.M)
+        text += t + "\n"
+    cam_header = src.rom[CAMERA_ACTOR:CAMERA_ACTOR + 3]
+    records = {}
+    for actor, (scene, tx, ty) in spawns.items():
+        rec = scene_record(src.rom, scene, 1)
+        if src.rom[rec + 3:rec + 6] != bytes([0xED, 0xEA, 0x80]) or src.rom[rec + 6] != 0:
+            raise SystemExit("sky-delivery: scene $%02X record 1 is not the camera" % scene)
+        records[actor] = rec
+        flags = (SKY_LOOK[1] | SKY_LOOK[2] << 8) | 0x4000
+        # + 8: the X centring offset a room-list spawn adds
+        text += ("%s_wrapper {\n    COP [A0] ( @%s, #$%04X, #$%04X, #$%04X )\n"
+                 "    COP [C7] ( @CameraScrollUpdate )\n}\n" % (actor, actor, tx * 16 + 8, ty * 16, flags))
+    consts, blocks = ga.parse(text)
+    asm = ga.Assembler(db, consts, blocks, stock_override={"CameraScrollUpdate": CAMERA_ACTOR + 3,
+                                                          "UpdateActorAnimation": UPDATE_ACTOR_ANIMATION})
+    actors = [a for _, a, _ in SKY_DELIVERYMEN]
+    wrappers = [a + "_wrapper" for a in actors]
+    rest = [b.name for b in blocks if b.name not in actors and b.name not in wrappers]
+    lo, hi = SKY_SPACE
+    at, heads, blob_order = lo, {}, []
+    for name in actors + wrappers:
+        heads[name] = at
+        at = asm.place(at + 3, [name])
+    end = asm.place(at, rest)
+    if end > hi: raise SystemExit("sky-delivery: does not fit")
+    blob = bytearray()
+    for name in actors:
+        blob += SKY_LOOK + asm.emit(name)
+    for name in wrappers:
+        blob += cam_header + asm.emit(name)
+    blob += b"".join(asm.emit(n) for n in rest)
+    if len(blob) != end - lo or any(x != 0xFF for x in src.rom[lo:end]):
+        raise SystemExit("sky-delivery: layout or space check failed")
+    pack.write("sky_delivery", lo, bytes(blob))
+    for actor, rec in records.items():
+        bank, addr = ga.hiroms(heads[actor + "_wrapper"])
+        pack.write("sky_delivery", rec + 3, struct.pack("<HB", addr, bank))
+    return end - lo
+
+
 def words(block):
     return [int(v, 16) for v in re.findall(r"#\$([0-9A-Fa-f]{4})", block)]
 
@@ -915,6 +1027,7 @@ def main():
     for feature in SCRIPT_MODULES:
         script_option(src, pack, feature)
     kress_shortcut(src, pack)
+    print("sky_delivery: %d bytes" % sky_delivery(src, pack))
     # stock words must be replaced one for one
     for kind, feature, offset, data, _ in pack.records:
         if kind == b"W" and offset + len(data) > len(rom): raise SystemExit("record past the ROM")

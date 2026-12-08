@@ -14,6 +14,20 @@ Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
 
+## Next release (not yet released): Sky Delivery Man
+
+- GaiaLabs' Sky Delivery Man (base patch, three towns) as option
+  `iog.gaialabs/sky_delivery` (`scripts/build_gaialabs_mods.py` sky_delivery):
+  players who kept the runaway laborer's secret had no way back to Freejia
+  for his Red Jewel (Discord report, December 7). Each man is spawned from
+  the town's camera record like the Mt. Kress spirit and does what a room-list
+  spawn does (animation, $06F0 properties, sprite set $7E:4000, first pose).
+  Checked headlessly from slot F2 with flag $8D set by script: all six trips'
+  dialogue, the solid stop beside each man, SC->WM (route $23) and WM->SC
+  ($22) world-map flights, WM->FR and FR->SC direct trips, and no man in
+  South Cape without $8D. Not run: SC->FR and FR->WM (same scene changes as
+  the trips that were), collecting the laborer's jewel after a flight.
+
 ## 0.4.5 (December 7): game settings in RecompLauncher
 
 - `recomplauncher.json` adds `config` and `settings`: Window Mode, VSync, HD Mode 7,
