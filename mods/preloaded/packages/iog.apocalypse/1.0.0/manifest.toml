@@ -15,7 +15,7 @@ rom_sha256 = "32adc048fd89228a4310c03df243e83de7d436cdb2460b4cc83ade20d359b2bd"
 [[feature]]
 id = "apocalypse_gaia"
 name = "Apocalypse Gaia boss"
-description = "Adds the restored Apocalypse Gaia fight after Dark Gaia. The game runs fully interpreted while it is on."
+description = "Adds the restored Apocalypse Gaia fight after Dark Gaia. While it is on there is no wide view: the game shows the original 4:3 picture, because the wide view only works with the unpatched game. The game also runs fully interpreted. Untick it to get the wide view back."
 group = "ROM patches"
 default_enabled = false
 

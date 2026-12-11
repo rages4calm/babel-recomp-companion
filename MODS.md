@@ -221,6 +221,12 @@ the `.ips` as **Apocalypse Gaia patch**; untick it to play the original. The
 patch is applied in memory only (your ROM file stays stock) and save files
 are compatible both ways.
 
+**While it is on there is no wide view**: the game shows the original 4:3
+picture, whatever the Picture setting says. The wide view's scenery data is
+made for the unpatched game, so it switches itself off when the game has been
+patched (the same applies to Randomizer seeds). Untick the boss to get the wide
+view back.
+
 While it is on, the game runs entirely through the interpreter
 (`src/iog_ips.c`: compiled code was generated from the stock ROM and would
 ignore the patched instructions). Measured on the test route it runs at the
