@@ -1,7 +1,7 @@
 # Open work
 
 What is still to do, and what was not fixed or not tested, as of December 1,
-2026 (release `v0.4.6`; later sections are dated by the beta
+2026 (release `v0.4.7`; later sections are dated by the beta
 they describe, and a later entry supersedes an earlier one on the same
 point). Read `HANDOFF.md` for
 how things are built and where the evidence lives; this file is only the list.
@@ -13,6 +13,14 @@ played it.
 Play by a person is handled by testers the owner recruits (decided November
 27); it is no longer listed as a gap. What needs physical hardware (a real
 controller, real display scaling) says so, with a short checklist for testers.
+
+## 0.4.7 (December 12): Apocalypse Gaia says the wide view is off
+
+- Issue 12: with the Apocalypse Gaia patch on, the wide view refuses the changed
+  game and the picture is 4:3 without a word. The option's description and
+  MODS.md now say so, and when the player chose Wide view two on-screen
+  messages say it a few seconds into play (`src/iog_ips.c`). Checked headlessly
+  with a one-byte stand-in patch; not seen with the real patch file.
 
 ## 0.4.6 (December 7): Sky Delivery Man
 
