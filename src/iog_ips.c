@@ -28,6 +28,7 @@
 #include "snes/interp_bridge.h"
 #include "snes/snes.h"
 #include "iog_ra.h"
+#include "snes_osd.h"
 void SnesRa_SetBlocked(const char *why);   /* snes_ra.h (runner achievements) */
 
 /* Apply an IPS file to rom[0..size). The image does not grow: a record past
@@ -89,8 +90,28 @@ static bool ApplyIps(const char *path, uint8_t *rom, uint32_t size, int *records
     return ok;
 }
 
+/* The wide view only draws the unpatched game (IogWorldInitialize refuses a
+ * changed ROM), so a player who chose Wide view gets the 4:3 picture with
+ * the boss on (issue 12). Say so on screen a few seconds into play, after
+ * the boot logos and RetroAchievements' own start message. */
+enum { kWideNoticeFirst = 240, kWideNoticeSecond = 540 };
+static int s_wide_notice_frame;   /* 0: no notice; else frames since activation */
+
+static void WideNoticeFrame(void)
+{
+    if (!s_wide_notice_frame) return;
+    int f = ++s_wide_notice_frame;
+    if (f == kWideNoticeFirst)
+        snes_osd_push("Wide view is off while Apocalypse Gaia is on", 5000);
+    else if (f == kWideNoticeSecond) {
+        snes_osd_push("Untick it on the Mods page to get it back", 5000);
+        s_wide_notice_frame = 0;
+    }
+}
+
 static void ActivateApocalypse(void)
 {
+    s_wide_notice_frame = 0;
     char path[1024];
     Cart *cart = g_snes ? g_snes->cart : NULL;
     if (!cart || IogRandomizerActive())
@@ -126,6 +147,10 @@ static void ActivateApocalypse(void)
     IogWorldInitialize();
     fprintf(stderr, "[ips] %s: %d records applied; running the patched code interpreted\n",
             path, records);
+    if (IogWorldEnabled() && !IogWorldStockVerified()) {   /* Wide view chosen, now refused */
+        s_wide_notice_frame = 1;
+        snes_mod_register_frame_callback(WideNoticeFrame);
+    }
 }
 
 SNES_MOD_CONSTRUCTOR(register_iog_ips)
