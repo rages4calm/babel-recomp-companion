@@ -10,11 +10,13 @@ static Snes test_snes = {test_ram, &test_cart, 0};
 Snes *g_snes = &test_snes;
 static unsigned assertions, prompts, resets;
 static int answer = 1;
+static uint64_t generation = 1;
 static SNESModActivationCallback plugin;
 static SNESModFrameCallback frame;
 #define CHECK(v) do {assertions++;if(!(v)){fprintf(stderr,"FAIL %s:%d: %s\n",__FILE__,__LINE__,#v);exit(1);}}while(0)
 
 bool IogRandomizerActive(void) { return false; }
+uint64_t RtlStateGeneration(void) { return generation; }
 const char *IogI18nLanguage(void) { return "en"; }
 void SnesRa_SetBlocked(const char *why) { (void)why; }
 void snes_host_request_prompt(const char *q, const char *y, const char *n, void (*done)(int))
@@ -65,6 +67,17 @@ int main(int argc, char **argv)
     Wr(0x0644, 0x0001); frame();
     finished_file(); test_ram[0x0B54] = 0; frame();
     CHECK(prompts == 2 && test_ram[0x0B56] == 0x22);
+    /* Harder New Game+: a hit in play counts double (triple later on). */
+    memset(test_ram, 0, sizeof test_ram);
+    Wr(0x0644, 0x0001); Wr(0x09AA, 0x1000); test_ram[0x0B54] = 0x01;
+    Wr(0x0ACE, 40); frame(); CHECK(Rd(0x0ACE) == 40);
+    Wr(0x0ACE, 37); frame(); CHECK(Rd(0x0ACE) == 34);
+    /* A loaded state or a rewind that holds less HP is not a hit... */
+    Wr(0x0ACE, 40); frame();
+    Wr(0x0ACE, 20); generation++; frame(); CHECK(Rd(0x0ACE) == 20);
+    Wr(0x0ACE, 12); generation++; frame(); CHECK(Rd(0x0ACE) == 12);
+    /* ...and the next hit after it counts from the loaded HP. */
+    Wr(0x0ACE, 11); frame(); CHECK(Rd(0x0ACE) == 10);
     (void)resets;
     printf("PASS %u actual iog_ngplus callback integration assertions: ngplus; ROM-free host stubs\n", assertions);
     return 0;

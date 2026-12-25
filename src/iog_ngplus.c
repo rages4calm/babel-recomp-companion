@@ -20,6 +20,7 @@
 #include <string.h>
 
 #include "common_cpu_infra.h"
+#include "common_rtl.h"
 #include "mod_runtime.h"
 #include "iog_randomizer.h"
 #include "snes/cart.h"
@@ -140,13 +141,17 @@ static void AfterNgpAnswer(int yes)
 
 /* Harder New Game+: damage taken is multiplied (x2 the first time round,
  * x3 after). Only real losses in play count, so healing, max-HP rewards
- * and the infinite-HP cheat behave as usual. */
+ * and the infinite-HP cheat behave as usual; neither does the HP of a
+ * loaded state or a rewind (RtlStateGeneration changes) count as a hit. */
 static uint16_t g_last_hp;
+static uint64_t g_hp_generation;
 static void Difficulty(void)
 {
+    const bool jumped = g_hp_generation != RtlStateGeneration();
+    g_hp_generation = RtlStateGeneration();
     const int round = Ram()[kFlags] & 0x7F;
     const uint16_t hp = Rd(0x0ACE);
-    if (round && Rd(0x09AA) && hp < g_last_hp && hp > 0) {
+    if (!jumped && round && Rd(0x09AA) && hp < g_last_hp && hp > 0) {
         const int mult = round >= 2 ? 3 : 2;
         const int loss = (g_last_hp - hp) * (mult - 1);
         const int left = (int)hp - loss;

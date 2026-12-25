@@ -37,7 +37,7 @@ void snes_host_request_prompt(const char *,const char *,const char *,void (*)(in
 void snes_host_request_reset(void);
 ''',
 "present_filter.h":'''#pragma once
-enum {kPresentFilter_Config,kPresentFilter_Sharp,kPresentFilter_Smooth};
+enum {kPresentFilter_Config,kPresentFilter_Sharp,kPresentFilter_Smooth,kPresentFilter_Soft};
 void PresentFilter_Set(int);
 ''',
 "snes_ra.h":'''#pragma once
