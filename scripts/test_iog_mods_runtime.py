@@ -21,7 +21,9 @@ extern Snes *g_snes;
 ''',
 "common_rtl.h":'''#pragma once
 #include <stdint.h>
+#include <stdbool.h>
 uint64_t RtlStateGeneration(void);
+bool RtlSpeculativeFrame(void);
 ''',
 "snes/cart.h":'''#pragma once
 #include <stdint.h>

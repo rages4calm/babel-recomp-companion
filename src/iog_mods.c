@@ -700,10 +700,27 @@ static uint32_t PadForLogical(uint16_t bit)
 }
 static uint32_t g_au_talk = kPadA, g_au_use = kPadB;   /* the latched pair */
 
+/* A state load, rewind or reset brings its own equipped item: what is noted
+ * here belongs to it only while the handed-over item is still equipped. */
+static void AutoUseTimeline(void)
+{
+    static uint64_t generation;
+    if (generation == RtlStateGeneration())
+        return;
+    generation = RtlStateGeneration();
+    if (Rd(0x0AC6) != g_au_item)
+        g_au_latched = g_au_restore = false;
+}
+
 static uint32_t AutoUseFilter(uint32_t in)
 {
     if (!g_auto_use || !g_snes)
         return in;
+    AutoUseTimeline();
+    /* Run-ahead undoes this frame's RAM but not these variables: only follow
+     * what the real frame decided. */
+    if (RtlSpeculativeFrame())
+        return g_au_latched && (in & g_au_talk) ? (in & ~g_au_talk) | g_au_use : in;
     if (g_au_latched) {
         if (!(in & g_au_talk)) {
             g_au_latched = false;
@@ -738,7 +755,10 @@ static uint32_t AutoUseFilter(uint32_t in)
  * (if it is still in its slot). */
 static void AutoUseFrame(void)
 {
-    if (!g_snes || !g_au_restore || g_au_latched)
+    if (!g_snes)
+        return;
+    AutoUseTimeline();
+    if (!g_au_restore || g_au_latched)
         return;
     if ((Rd(0x09EC) & 0x6000) || Rd(0x0644) == 0x00FF)
         return;

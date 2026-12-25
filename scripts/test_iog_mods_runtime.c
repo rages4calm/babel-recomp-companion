@@ -37,6 +37,8 @@ static int persisted_enabled;
 #define CHECK(v) do {assertions++;if(!(v)){fprintf(stderr,"FAIL %s:%d: %s\n",__FILE__,__LINE__,#v);exit(1);}}while(0)
 
 uint64_t RtlStateGeneration(void){return generation;}
+static bool speculative;
+bool RtlSpeculativeFrame(void){return speculative;}
 bool IogRandomizerActive(void){return randomizer;}
 bool TestSourceSupported(const uint8_t*rom,size_t size)
 {source_checks++;CHECK(rom==test_rom&&size==sizeof test_rom);return source_supported;}
@@ -272,6 +274,37 @@ static void auto_use_suite(void)
         if(gate==2)test_ram[0x0AB4+2]=0;
         CHECK(AutoUseFilter(kPadB)==kPadB);CHECK(Rd(0x0AC4)==0xFFFF);
     }
+    /* A state loaded while the item's message is up keeps its own equipped
+     * item (slot 1), not the one this session had before the message (slot 0). */
+    for(unsigned held=0;held<2;held++){
+        reset_fixture(1);activate("iog.auto_use");remap_type(1);auto_use_spot();
+        test_ram[0x0AB4]=0x06;test_ram[0x0AB4+1]=0x01;Wr(0x0AC4,0);Wr(0x0AC6,0x06);
+        CHECK(AutoUseFilter(kPadA)==kPadB);CHECK(Rd(0x0AC4)==2&&Rd(0x0AC6)==0x13);
+        Wr(0x09EC,0x2001);if(!held)CHECK(AutoUseFilter(0)==0);
+        AutoUseFrame();CHECK(Rd(0x0AC4)==2&&Rd(0x0AC6)==0x13);
+        generation++;Wr(0x0644,0x10);Wr(0x09EC,0);Wr(0x0AC4,1);Wr(0x0AC6,0x01);
+        /* Talk still held is talk in the loaded game, not its item button. */
+        if(held)CHECK(AutoUseFilter(kPadA)==kPadA);
+        CHECK(AutoUseFilter(0)==0);AutoUseFrame();CHECK(Rd(0x0AC4)==1&&Rd(0x0AC6)==0x01);
+    }
+    /* A rewind that stays inside the message still gives the old item back. */
+    reset_fixture(1);activate("iog.auto_use");remap_type(1);auto_use_spot();
+    test_ram[0x0AB4]=0x06;Wr(0x0AC4,0);Wr(0x0AC6,0x06);
+    CHECK(AutoUseFilter(kPadA)==kPadB);Wr(0x09EC,0x2001);generation++;
+    CHECK(AutoUseFilter(kPadA)==kPadB);CHECK(AutoUseFilter(0)==0);AutoUseFrame();CHECK(Rd(0x0AC6)==0x13);
+    Wr(0x09EC,0);AutoUseFrame();CHECK(Rd(0x0AC4)==0&&Rd(0x0AC6)==0x06);
+    /* Run-ahead: Will reaches the spot, talk held, one frame early in a frame
+     * that is then undone. The real frame must still equip the item before it
+     * presses the item button, or the equipped herb (slot 0) is used. */
+    reset_fixture(1);activate("iog.auto_use");remap_type(1);auto_use_spot();
+    test_ram[0x0AB4]=0x06;Wr(0x0AC4,0);Wr(0x0AC6,0x06);
+    Wr(0x09A6,34);CHECK(AutoUseFilter(kPadA)==kPadA);
+    memcpy(expected_ram,test_ram,sizeof test_ram);
+    speculative=true;Wr(0x09A6,35);AutoUseFilter(kPadA);speculative=false;
+    memcpy(test_ram,expected_ram,sizeof test_ram);
+    Wr(0x09A6,35);CHECK(AutoUseFilter(kPadA)==kPadB);CHECK(Rd(0x0AC4)==2&&Rd(0x0AC6)==0x13);
+    speculative=true;CHECK(AutoUseFilter(kPadA)==kPadB);speculative=false;
+    CHECK(AutoUseFilter(0)==0);AutoUseFrame();CHECK(Rd(0x0AC4)==0&&Rd(0x0AC6)==0x06);
 }
 int main(int argc,char**argv)
 {

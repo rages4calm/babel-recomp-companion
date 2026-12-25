@@ -26,6 +26,7 @@ static const char *current_case;
     fprintf(stderr, "FAIL %s %s:%d: %s\n", current_case, __FILE__, __LINE__, #v); } } while (0)
 
 uint64_t RtlStateGeneration(void) { return 1; }
+bool RtlSpeculativeFrame(void) { return false; }
 bool IogRandomizerActive(void) { return false; }
 void PresentFilter_Set(int value) { (void)value; }
 void SnesRa_SetBlocked(const char *why) { (void)why; }
