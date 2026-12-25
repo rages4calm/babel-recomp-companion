@@ -306,6 +306,30 @@ static void auto_use_suite(void)
     speculative=true;CHECK(AutoUseFilter(kPadA)==kPadB);speculative=false;
     CHECK(AutoUseFilter(0)==0);AutoUseFrame();CHECK(Rd(0x0AC4)==0&&Rd(0x0AC6)==0x06);
 }
+/* Text speed writes its own delay to $7E while a message is up. A state made
+ * then (RAM plus the text tail of game_rtl.c) has to bring back the script's. */
+static uint8_t text_ram[0x20000];
+static uint32_t text_tail;
+static void text_save(void){memcpy(text_ram,test_ram,sizeof text_ram);text_tail=IogTextSpeedStateSave();}
+static void text_load(void){memcpy(test_ram,text_ram,sizeof text_ram);IogTextSpeedStateLoad(text_tail);generation++;}
+static void text_message(unsigned pace){Wr(0x09EC,0x2001);test_ram[0x7E]=(uint8_t)pace;tick();}
+static void text_close(void){Wr(0x09EC,0);tick();}
+static void text_speed_suite(void)
+{
+    /* Cinematic, a plain line (pace 0): one frame per letter, none with run held. */
+    reset_fixture(1);g_text_speed=kTextCinematic;g_run_mask=kPadY;text_message(0);CHECK(test_ram[0x7E]==1);
+    text_save();text_close();CHECK(test_ram[0x7E]==0);
+    text_load();tick();CHECK(test_ram[0x7E]==1);
+    test_snes.input1_currentState=g_run_mask;tick();CHECK(test_ram[0x7E]==0);
+    test_snes.input1_currentState=0;tick();text_close();CHECK(test_ram[0x7E]==0);
+    /* Instant, a paced line (pace 4): the script's pace survives the load. */
+    reset_fixture(1);g_text_speed=kTextInstant;text_message(4);CHECK(test_ram[0x7E]==0);
+    text_save();text_close();CHECK(test_ram[0x7E]==4);
+    test_ram[0x7E]=0;tick();text_load();tick();CHECK(test_ram[0x7E]==0);text_close();CHECK(test_ram[0x7E]==4);
+    /* A state made with no message up does not get this session's pace. */
+    reset_fixture(1);g_text_speed=kTextInstant;tick();text_save();
+    text_message(4);CHECK(test_ram[0x7E]==0);text_load();tick();CHECK(test_ram[0x7E]==0);
+}
 int main(int argc,char**argv)
 {
     CHECK(argc==2);register_iog_mods();CHECK(plugin_count==kExpectedPlugins);
@@ -317,6 +341,7 @@ int main(int argc,char**argv)
     else if(!strcmp(argv[1],"live-cheats"))live_cheat_suite();
     else if(!strcmp(argv[1],"run"))run_suite();
     else if(!strcmp(argv[1],"auto-use"))auto_use_suite();
+    else if(!strcmp(argv[1],"text-speed"))text_speed_suite();
     else taint_suite(argv[1]);
     printf("PASS %u actual iog_mods callback integration assertions: %s; ROM-free host/source-gate stubs\n",assertions,argv[1]);
     return 0;

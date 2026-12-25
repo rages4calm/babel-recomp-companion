@@ -228,6 +228,19 @@ static void TextSpeedFrame(void)
     g_text_written = want;
 }
 
+/* Saved with the game state (game_rtl.c GameTextTail): while a message is up
+ * $7E holds the written delay, and only this remembers the script's own. */
+uint32_t IogTextSpeedStateSave(void)
+{
+    return (g_text_active ? 0x10000u : 0) | (uint32_t)g_text_written << 8 | g_text_authored;
+}
+void IogTextSpeedStateLoad(uint32_t text)
+{
+    g_text_active = (text & 0x10000u) != 0;
+    g_text_written = (uint8_t)(text >> 8);
+    g_text_authored = (uint8_t)text;
+}
+
 static int TextSpeedFromName(const char *v)
 {
     return !strcmp(v, "cinematic") ? kTextCinematic : !strcmp(v, "instant") ? kTextInstant : kTextNormal;

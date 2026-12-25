@@ -428,11 +428,16 @@ typedef struct GameState {
  * tails load here with no jump pending. Size and magic are unchanged. */
 enum { kStateTailMagic = 0x32474F49u /* "IOG2" */ };
 typedef struct GameStateTail { uint32_t magic; uint16_t hold_advance_latched, hold_advance_held; } GameStateTail;
+/* A second optional tail: the script's text pace behind the text-speed option. */
+enum { kTextTailMagic = 0x33474F49u /* "IOG3" */ };
+typedef struct GameTextTail { uint32_t magic, text; } GameTextTail;
 #ifndef IOG_RECEIVED_REFERENCE
 uint16_t IogHoldAdvanceStateSave(void);
 uint16_t IogHoldAdvanceHeldSave(void);
 void IogHoldAdvanceStateLoad(uint16_t latched, uint16_t held);
 void IogHoldAdvanceTimelineJump(void);
+uint32_t IogTextSpeedStateSave(void);
+void IogTextSpeedStateLoad(uint32_t text);
 #else   /* the reference build has no input filters and keeps its old format */
 static void IogHoldAdvanceTimelineJump(void) {}
 #endif
@@ -452,6 +457,8 @@ static void GameStateSave(SaveLoadInfo *sli)
 #ifndef IOG_RECEIVED_REFERENCE
     GameStateTail tail = {kStateTailMagic, IogHoldAdvanceStateSave(), IogHoldAdvanceHeldSave()};
     sli->func(sli, &tail, sizeof(tail));
+    GameTextTail text = {kTextTailMagic, IogTextSpeedStateSave()};
+    sli->func(sli, &text, sizeof(text));
 #endif
 }
 
@@ -488,6 +495,11 @@ static void GameStateLoad(SaveLoadInfo *sli, uint32_t version)
         if (tail.magic == kStateTailMagic)
             IogHoldAdvanceStateLoad(tail.hold_advance_latched, tail.hold_advance_held);
     }
+    GameTextTail text = {0, 0};
+    const size_t text_left = RtlStateBytesRemaining(sli);
+    if (text_left != SIZE_MAX && text_left >= sizeof(text))
+        sli->func(sli, &text, sizeof(text));
+    IogTextSpeedStateLoad(text.magic == kTextTailMagic ? text.text : 0);
 #endif
 #ifndef IOG_RECEIVED_REFERENCE
     IogWorldReset();

@@ -80,7 +80,7 @@ def main():
     subprocess.run([args.compiler,'-std=c11','-O2','-Wall','-Wextra','-Werror','-I',str(include),'-I',str(ROOT/'src'),
         str(ROOT/'scripts/test_iog_ngplus_runtime.c'),'-o',str(ngp)],check=True)
     cases=[]
-    for name in ['rewards','taint-hp','taint-dp','taint-stats','taint-room','taint-toggle','taint-api','live-cheats','run','auto-use','ngplus']:
+    for name in ['rewards','taint-hp','taint-dp','taint-stats','taint-room','taint-toggle','taint-api','live-cheats','run','auto-use','text-speed','ngplus']:
         result=subprocess.run([str(ngp if name=='ngplus' else exe),name],capture_output=True,text=True)
         if result.returncode: raise SystemExit('FAILED %s: %s%s'%(name,result.stdout,result.stderr))
         print(result.stdout.strip())

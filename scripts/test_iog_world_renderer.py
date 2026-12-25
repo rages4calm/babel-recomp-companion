@@ -2346,6 +2346,7 @@ def main():
     assert 'interp_bridge_set_lle_resume_pc(st.resume_pc);' in load and 'IogWorldReset();' in load
     assert load.index('g_resume_pc = st.resume_pc;')<load.index('interp_bridge_set_lle_resume_pc(st.resume_pc);')
     assert 'g_hdma_latch[ch].valid = false;' in load
+    assert 'IogTextSpeedStateLoad(text.magic == kTextTailMagic ? text.text : 0);' in load
     # HDMA reads each channel's table address at the top of the frame: the
     # frame driver latches the channel set-up right after the NMI, before the
     # frame's logic rebinds double-buffered tables (Edward's Castle floor
