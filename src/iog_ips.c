@@ -21,6 +21,7 @@
 #include <string.h>
 
 #include "common_cpu_infra.h"
+#include "common_rtl.h"
 #include "mod_runtime.h"
 #include "iog_randomizer.h"
 #include "iog_world_renderer.h"
@@ -102,6 +103,7 @@ static bool ApplyIps(const char *path, Cart *cart, int *records)
             }
             memset(grown + size, 0, need - size);
             cart->rom = rom = grown;
+            g_rom = grown;   /* the runner's copy: HDMA tables in ROM are checked against it */
             cart->romSize = cart->romImageSize = (int)need;
             g_cart_map_generation++;
         }
