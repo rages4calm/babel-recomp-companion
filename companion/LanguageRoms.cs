@@ -89,7 +89,7 @@ public static partial class NativeModSettings
     }
 
     /// <summary>The game's own TOML string quoting (quote_toml in mod_runtime.cpp): it reads no \u escapes.</summary>
-    private static string QuoteToml(string value)
+    internal static string QuoteToml(string value)
     {
         var quoted = new StringBuilder("\"");
         foreach (var c in value) quoted.Append(c switch { '\\' => "\\\\", '"' => "\\\"", '\n' => "\\n", '\r' => "\\r", '\t' => "\\t", _ => c.ToString() });

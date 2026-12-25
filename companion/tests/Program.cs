@@ -166,5 +166,27 @@ try {
         moved.ReadSettings(profile);
         Check(!File.Exists(settingsFile), "never-chosen path: nothing is written");
     }
+    // The whole game folder is moved: the imported soundtrack inside it is selected in its new place.
+    {
+        var old = Path.Combine(root, "music-old"); var now = Path.Combine(root, "music-new");
+        var catalog = Path.Combine(old, "mods/preloaded/packages/iog.enhancements/1.0.0"); Directory.CreateDirectory(catalog);
+        File.WriteAllText(Path.Combine(catalog, "manifest.toml"), "[[feature]]\nid = \"msu1\"\ndefault_enabled = false\n");
+        File.WriteAllText(Path.Combine(old, "babel-recomp.exe"), "synthetic only");
+        var pack = Path.Combine(old, "msu1", "companion-packs", "test-pack"); Directory.CreateDirectory(pack);
+        SoundtrackActivation.Enable(old, pack);
+        Directory.Move(old, now);
+        var music = new GameAdapter(Path.Combine(root, "music-preferences")) { OwnEngineOverride = Path.Combine(now, "babel-recomp.exe") };
+        var file = Path.Combine(music.ProfileDirectory(profile), "settings.json"); Directory.CreateDirectory(Path.GetDirectoryName(file)!);
+        File.WriteAllText(file, JsonSerializer.Serialize(new Dictionary<string, string> { ["engine.path"] = Path.Combine(old, "babel-recomp.exe") }));
+        music.ReadSettings(profile);
+        var track = SoundtrackActivation.Read(now);
+        Check(track.Enabled && track.PackDirectory == Path.Combine(now, "msu1", "companion-packs", "test-pack"), "moved game folder: the imported soundtrack follows it");
+        var state = Path.Combine(now, "mods/preloaded/state.toml");
+        Directory.Delete(track.PackDirectory!); var gone = File.ReadAllBytes(state); music.ReadSettings(profile);
+        Check(gone.SequenceEqual(File.ReadAllBytes(state)), "a soundtrack that is in neither place keeps its saved choice");
+        Directory.CreateDirectory(track.PackDirectory!); SoundtrackActivation.Disable(now); Directory.Move(now, old);
+        var off = File.ReadAllBytes(Path.Combine(old, "mods/preloaded/state.toml")); SoundtrackActivation.FollowMovedFolder(old);
+        Check(off.SequenceEqual(File.ReadAllBytes(Path.Combine(old, "mods/preloaded/state.toml"))), "original audio stays selected after a move");
+    }
     Console.WriteLine(JsonSerializer.Serialize(new { passed = true, checks, synthetic = true, gameLaunched = false }));
 } finally { Directory.Delete(root, true); }

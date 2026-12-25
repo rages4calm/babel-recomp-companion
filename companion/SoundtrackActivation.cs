@@ -80,6 +80,18 @@ public static class SoundtrackActivation
         Edit(engineDirectory, true, pack);
     }
     public static void Disable(string engineDirectory) => Edit(engineDirectory, false, null);
+    /// <summary>
+    /// The game folder was moved: the saved pack path still names the old place, and the game then plays the original
+    /// audio. The same imported pack inside this folder is selected again. Any other missing pack keeps its saved choice.
+    /// </summary>
+    public static void FollowMovedFolder(string engineDirectory)
+    {
+        var state = Read(engineDirectory);
+        if (!state.Enabled || string.IsNullOrEmpty(state.PackDirectory) || Directory.Exists(state.PackDirectory)) return;
+        if (Path.GetFileName(Path.GetDirectoryName(state.PackDirectory)) != "companion-packs") return;
+        var here = Path.Combine(Path.GetFullPath(engineDirectory), "msu1", "companion-packs", Path.GetFileName(state.PackDirectory));
+        if (Directory.Exists(here)) Enable(engineDirectory, here);
+    }
 
     private static (byte[] Bytes, string Text, bool Bom) ReadBytes(string path)
     {
@@ -124,7 +136,7 @@ public static class SoundtrackActivation
             throw new InvalidDataException("Unexpected enhancement-package version; review it in Babel tools.");
         if (enabled) text = Upsert(text, "package", PackageKey, "version", "\"1.0.0\"", newline);
         text = Upsert(text, "feature", FeatureKey, "enabled", enabled ? "true" : "false", newline);
-        if (enabled) text = Upsert(text, "resource", ResourceKey, "path", JsonSerializer.Serialize(pack), newline);
+        if (enabled) text = Upsert(text, "resource", ResourceKey, "path", NativeModSettings.QuoteToml(pack!), newline);
         var current = File.Exists(path) ? File.ReadAllBytes(path) : Array.Empty<byte>();
         if (!current.SequenceEqual(original.Item1)) throw new IOException("Mod settings changed during import; reload the soundtrack window.");
         var temp = path + "." + Guid.NewGuid().ToString("N") + ".tmp";

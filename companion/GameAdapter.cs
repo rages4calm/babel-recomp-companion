@@ -96,6 +96,8 @@ public sealed class GameAdapter : JsonGameAdapterBase
         // The game's own mod state holds the prompt style; the launcher copy only mirrors it.
         try { read.Values[PromptsId] = OptionValue.From(NativeModSettings.ReadPrompts(Path.GetDirectoryName(read.Values["engine.path"].GetString()!)!)); }
         catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException) { }
+        try { SoundtrackActivation.FollowMovedFolder(Path.GetDirectoryName(read.Values["engine.path"].GetString()!)!); }
+        catch (Exception error) when (error is IOException or InvalidDataException or UnauthorizedAccessException or ArgumentException) { }
         read.Values[KeysId] = OptionValue.From("list");
         // Picture and Scaling each fold one game setting and one mod selection into a single choice.
         var display = new NativeModSettings.DisplayState(true, true, "sharp");
